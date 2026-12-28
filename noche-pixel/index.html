@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Noche en pixel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=League+Gothic&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<style>
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  :root {
+    --taste-ground: #0a1526;
+    --taste-ground-warm: #141412;
+    --taste-panel: #142a3d;
+    --taste-ink: #f7e7b5;
+    --taste-ink-soft: #6b8f98;
+    --taste-line: #2d4d68;
+    --taste-accent: #f73217;
+    --taste-lamp: #f48d10;
+    --taste-poster: "League Gothic", Impact, sans-serif;
+    --taste-serif: "Source Serif 4", Georgia, serif;
+    --taste-sans: "Instrument Sans", system-ui, sans-serif;
+    --taste-ease: cubic-bezier(.3,1.25,.5,1);
+  }
+</style>
+<script src="canvas.js"></script>
+<script>
+/* Motor compartido: rejilla de baja resolución, trama Bayer 4×4 y dígitos de trazo redondo. */
+window.PX = (() => {
+  const hex = h => { const n = parseInt(h.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0 }
+  const M = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v + .5) / 16)
+  const bay = (x, y) => M[(y & 3) * 4 + (x & 3)]
+  const hash = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 }
+  const noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), s = v => v * v * (3 - 2 * v), u = s(x - X), v = s(y - Y)
+    const a = hash(X, Y), b = hash(X + 1, Y), c = hash(X, Y + 1), d = hash(X + 1, Y + 1); return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v }
+  const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 9, y * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 5) * .15
+  const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v
+  const mix = (a, b, t) => a + (b - a) * t
+  const pal = s => s.split(' ').map(h => hex('#' + h))
+  // De oscuro a claro; el último es siempre el disco y las cifras.
+  const P = {
+    noche: pal('0a1526 0f1f35 142a3d 173555 2d4d68 4a7486 6b8f98 f7e7b5'),
+    alba: pal('171e2f 233046 2e4761 3c5a78 8a6c6f c38474 ec977d f7d9b9'),
+    rosa: pal('262f48 513c4d 7e4652 c2545a cd6864 dc7b6e edb69b fbe6c4'),
+    teal: pal('133f4a 175661 206d77 1d8893 3f9aa8 84c8c5 c9dac1 f7efd0'),
+    dia: pal('16394c 1f4c62 285e77 2c7394 4788a1 89b9bd cad0bc f7f0d8'),
+    lluvia: pal('15252f 1d3438 274244 315252 3f615d 59796c 9eb091 e8e4be'),
+    ocaso: pal('2d1c21 4c2421 873d33 a7392d be643f dc7839 eb9a53 f9d490'),
+  }
+  const c = .2
+  const G = {
+    0: [[c,0,1-c,0,1,.12,1,.88,1-c,1,c,1,0,.88,0,.12,c,0]],
+    1: [[.12,.16,.52,0,.52,1],[.1,1,.94,1]],
+    2: [[0,.12,c,0,1-c,0,1,.12,1,.4,0,.86,0,1,1,1]],
+    3: [[0,.12,c,0,1-c,0,1,.12,1,.38,1-c,.48,.35,.48],[1-c,.48,1,.6,1,.88,1-c,1,c,1,0,.88]],
+    4: [[.76,1,.76,0,0,.68,1,.68]],
+    5: [[1,0,0,0,0,.42,1-c,.42,1,.54,1,.88,1-c,1,c,1,0,.88]],
+    6: [[1,.12,1-c,0,c,0,0,.12,0,.88,c,1,1-c,1,1,.88,1,.56,1-c,.45,0,.45]],
+    7: [[0,0,1,0,1,.16,.45,1]],
+    8: [[c,0,1-c,0,1,.12,1,.36,1-c,.47,c,.47,0,.36,0,.12,c,0],[c,.47,0,.58,0,.88,c,1,1-c,1,1,.88,1,.58,1-c,.47]],
+    9: [[1,.55,c,.55,0,.44,0,.12,c,0,1-c,0,1,.12,1,.88,1-c,1,c,1,0,.88]],
+    ':': [[.5,.3,.5,.31],[.5,.72,.5,.73]], ' ': [],
+  }
+  const cache = {}
+  const glyph = (ch, w, h, r) => { // máscara de (w+2r)×(h+2r)
+    const k = ch + '|' + w + '|' + h + '|' + r; if (cache[k]) return cache[k]
+    const W = w + 2 * r, H = h + 2 * r, m = new Uint8Array(W * H)
+    const dot = (px, py) => { for (let y = Math.max(0, Math.floor(py - r)); y < Math.min(H, py + r); y++) for (let x = Math.max(0, Math.floor(px - r)); x < Math.min(W, px + r); x++) if ((x + .5 - px) ** 2 + (y + .5 - py) ** 2 <= r * r) m[y * W + x] = 1 }
+    for (const s of G[ch]) for (let i = 0; i < s.length - 2; i += 2) for (let q = 0; q <= 60; q++) dot(r + mix(s[i], s[i + 2], q / 60) * w, r + mix(s[i + 1], s[i + 3], q / 60) * h)
+    return cache[k] = { m, W, H }
+  }
+  // Rueda: el dígito viejo sube y se deshace en trama; el nuevo entra desde abajo con un rebote leve.
+  const roller = (w, h, r) => { let cur = [], old = [], at = []
+    const D = .37, ease = p => { p = clamp(p) - 1; return 1 + 2.2 * p * p * p + 1.2 * p * p }
+    return { set(str, t) { [...str].forEach((ch, i) => { if (cur[i] !== ch) { old[i] = cur[i] ?? ch; at[i] = cur[i] == null ? -9 : t; cur[i] = ch } }) },
+      draw(b, x0, y0, step, t, ink, shade) { cur.forEach((ch, i) => { const p = t - at[i] >= D || t < at[i] ? 1 : ease((t - at[i]) / D)
+        const X = Math.round(x0 + i * step), put = (chr, dy) => { const g = glyph(chr, w, h, r)
+          for (const [o, col] of [[2, shade], [0, ink]]) for (let y = 0; y < g.H; y++) { const yy = y + dy; if (yy < -4 || yy > g.H + 4) continue
+            const edge = Math.min(yy + 4, g.H + 4 - yy) / 10; for (let x = 0; x < g.W; x++) if (g.m[y * g.W + x] && (p === 1 || edge > bay(x, yy + 64))) b.set(X + x + o, y0 + yy + o, col) } }
+        if (p !== 1) put(old[i], Math.round(-p * (g0(h, r) + 6))); put(ch, Math.round((1 - p) * (g0(h, r) + 6))) }) } } }
+  const g0 = (h, r) => h + 2 * r
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)')
+  // Monta un <canvas> de W×H píxeles; draw(b, t) corre a `fps`. Con movimiento reducido pinta un solo cuadro.
+  const mount = (root, sel, W, H, draw, { fps = 15, still = 2 } = {}) => {
+    const cv = root.querySelector(sel), cx = cv.getContext('2d'); cv.width = W; cv.height = H
+    const img = cx.createImageData(W, H), a = new Uint32Array(img.data.buffer)
+    const b = { a, W, H, set: (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < H) a[(y | 0) * W + (x | 0)] = v }, rect: (x, y, w, h, v) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.set(x + i, y + j, v) } }
+    let t = REDUCED.matches ? still : 0, last = 0, raf = 0, paused = REDUCED.matches
+    const paint = () => { draw(b, t); cx.putImageData(img, 0, 0) }
+    const loop = n => { raf = requestAnimationFrame(loop); if (n - last < 1000 / fps - 2) return; const d = Math.min(.1, (n - last) / 1000); last = n; if (!paused) { t += d; paint() } }
+    const btn = root.querySelector('.pause')
+    const label = () => { if (btn) btn.textContent = paused ? 'Reanudar' : 'Pausa' }
+    btn?.addEventListener('click', () => { paused = !paused; label() })
+    label(); paint(); raf = requestAnimationFrame(loop)
+    return { paint, get t() { return t }, set t(v) { t = v }, get paused() { return paused }, stop: () => cancelAnimationFrame(raf) }
+  }
+  return { hex, bay, hash, noise, fbm, clamp, mix, P, roller, mount, REDUCED }
+})()
+</script></head><body>
+<!--
+TASTE · Noche en pixel
+Source:   references/ref5-1.mp4 (188 fotogramas a 10 fps y 564 a 30 fps), ref5-2.jpeg, ref5-3.png y ref5-4.jpg · 2026-12-28
+          source.png is the reference: not committed, remove it before sharing. Reúne 8 fotogramas y las tres imágenes
+Feels:    nocturno, quieto y cálido; píxel grueso, casi todo a oscuras y una sola luz encendida que importa
+Rules:    - Noche azul #0a1526, nunca negro puro, en ≥ 65% de la vista; la luz crema #f7e7b5 ocupa ≈ 3%
+          - Un píxel de dibujo = 1/250 del ancho; todo degradado es trama Bayer 4×4 entre 8 tonos, jamás suave
+          - La hora cambia la paleta completa de 8 tonos; el fundido nace en el astro, por trama, en 300-600ms
+          - Cifras de trazo redondo: grosor 1/8 del alto, sombra dura de 2 píxeles; ruedan hacia arriba en 370ms
+          - Cartel condensado 120/98 en mayúsculas: línea 1 crema #f7e3c4, línea 2 rojo #f73217, sin aire entre ambas
+          - Letra siempre nítida sobre el píxel: sans 500 a 28/34, estado a 20/26; solo cifras y dibujo van pixelados
+Swaps:    cartel → League Gothic; romana del título y pestañas → Source Serif 4; sans del widget y botón → Instrument Sans
+          Cifras del widget: dibujadas en código, no hay fuente. Todas las familias tienen licencia abierta
+          Leídos a ojo (≈): familias, tamaños de letra y tamaño del píxel (el video está comprimido a 508×510)
+          Inferidos, no vistos: encima, pulsado, foco y sin uso del botón y las pestañas. El widget va a escala 1.26×
+Avoid:    degradados suaves, desenfoques, negro puro, dos acentos cálidos compitiendo, letra pixelada en textos,
+          montaña con lago, villa en acantilado o el personaje de las referencias
+-->
+<template id="source" data-name="Source · video y tres imágenes de references/" data-w="720">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink-soft)}.w{padding:20px}img{display:block;width:680px;height:680px}p{margin:12px 0 0;font:500 13px/18px var(--taste-sans)}</style>
+<div class="w"><img src="source.png" alt="Ocho fotogramas del video ref5-1 y las imágenes ref5-2, ref5-3 y ref5-4"><p>source.png · 1400×1400 · ocho fotogramas de ref5-1.mp4, más ref5-2 a ref5-4. Obra de sus autores, solo para comparar.</p></div>
+</template>
+
+<template id="palette" data-name="Palette · la noche y sus siete horas" data-w="680">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font:500 13px/18px var(--taste-sans)}.w{padding:28px}.s{display:flex;height:110px;box-shadow:0 0 0 1px var(--taste-line)}.k{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px;margin:20px 0 26px}.k i{display:block;height:28px;margin-bottom:8px;box-shadow:0 0 0 1px var(--taste-line)}.k span,.h span{color:var(--taste-ink-soft)}.k span{display:block}.h{display:grid;grid-template-columns:88px 1fr;gap:6px 14px;align-items:center}.h div{display:flex;height:26px;box-shadow:0 0 0 1px var(--taste-panel)}.h div i{flex:1}</style>
+<div class="w"><div class="s"><div style="flex:40;background:#0a1526"></div><div style="flex:17;background:#142a3d"></div><div style="flex:12;background:#141412"></div><div style="flex:10;background:#2d4d68"></div><div style="flex:6;background:#6b8f98"></div><div style="flex:5;background:#26413a"></div><div style="flex:4;background:#f7e7b5"></div><div style="flex:3;background:#9a4818"></div><div style="flex:2;background:#f48d10"></div><div style="flex:1;background:#f73217"></div></div>
+<div class="k"><div><i style="background:#0a1526"></i>#0a1526<span>noche · fondo base</span></div><div><i style="background:#142a3d"></i>#142a3d<span>panel · marco, cielo</span></div><div><i style="background:#141412"></i>#141412<span>carbón · fondo de puntos</span></div><div><i style="background:#2d4d68"></i>#2d4d68<span>línea · barras, montes</span></div><div><i style="background:#6b8f98"></i>#6b8f98<span>bruma · texto menor</span></div><div><i style="background:#26413a"></i>#26413a<span>hierba · suelo nocturno</span></div><div><i style="background:#f7e7b5"></i>#f7e7b5<span>luna · cifras y texto</span></div><div><i style="background:#9a4818"></i>#9a4818<span>brasa · halo de lámpara</span></div><div><i style="background:#f48d10"></i>#f48d10<span>lámpara · ventanas</span></div><div><i style="background:#f73217"></i>#f73217<span>rojo · una sola acción</span></div></div>
+<div class="h"></div></div>
+</template>
+<script>taste.setup('palette', root => { const n = { noche: 'Noche', alba: 'Alba', rosa: 'Amanecer', teal: 'Mañana', dia: 'Mediodía', lluvia: 'Lluvia', ocaso: 'Ocaso' }
+  const css = v => `rgb(${v & 255} ${v >> 8 & 255} ${v >> 16 & 255})`
+  root.querySelector('.h').innerHTML = Object.entries(n).map(([k, l]) => `<span>${l}</span><div>${PX.P[k].map(v => `<i style="background:${css(v)}"></i>`).join('')}</div>`).join('') })</script>
+
+<template id="fonts" data-name="Fonts · cartel, romana, sans y cifras de píxel" data-w="700">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink)}.c{padding:22px 30px;display:grid;grid-template-columns:150px 1fr;gap:4px 24px;align-items:center}.c+.c{border-top:1px solid var(--taste-line)}.a{font-size:104px;line-height:104px;grid-row:span 3}.s{font-size:19px;line-height:25px;overflow-wrap:anywhere}.u{font-size:25px;line-height:32px}small,.m{font:500 13px/18px var(--taste-sans);color:var(--taste-ink-soft);letter-spacing:0;text-transform:none}canvas{width:480px;height:88px;image-rendering:pixelated;display:block}</style>
+<div class="c" style="font-family:var(--taste-poster)"><div class="a">Aa</div><div class="s">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz ÁÉÍÓÚ ¿? 0123456789</div><div class="u" style="text-transform:uppercase">Queda una luz prendida <small>400 · solo carteles de dos líneas</small></div><div class="m">League Gothic, en lugar de la condensada del cartel</div></div>
+<div class="c" style="font-family:var(--taste-serif)"><div class="a" style="font-weight:600">Aa</div><div class="s" style="font-weight:500">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóú ¿? 0123456789</div><div class="u" style="font-weight:600">Bajada nocturna <small>600 · títulos · 500 · pestañas</small></div><div class="m">Source Serif 4, en lugar de la romana del título y del menú</div></div>
+<div class="c" style="font-family:var(--taste-sans)"><div class="a" style="font-weight:500">Aa</div><div class="s" style="font-weight:500">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóú ¿? 0123456789</div><div class="u" style="font-weight:700">Avísame <small>500 · lugar y horas · 600 · meses · 700 · botón</small></div><div class="m">Instrument Sans, en lugar de la sans del widget</div></div>
+<div class="c"><div class="m">Cifras de píxel, dibujadas en código: trazo redondo, sin archivo de fuente</div><canvas role="img" aria-label="Cifras del 0 al 9 en píxel"></canvas></div>
+</template>
+<script>taste.setup('fonts', root => { const r = PX.roller(12, 28, 3); r.set('0123456789', 0)
+  const m = PX.mount(root, 'canvas', 240, 44, b => { b.a.fill(PX.P.noche[0]); r.draw(b, 2, 4, 24, 0, PX.P.noche[7], PX.hex('#04080f')) }); m.stop(); return m.stop })</script>
+
+<template id="type-scale" data-name="Type scale · del cartel a la hora" data-w="720">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink)}.r{display:grid;grid-template-columns:1fr 200px;gap:18px;align-items:baseline;padding:14px 30px;border-top:1px solid var(--taste-line)}.r:first-of-type{border:0;padding-top:26px}.l{font:500 13px/18px var(--taste-sans);color:var(--taste-ink-soft)}</style>
+<div class="r"><span style="font:400 120px/98px var(--taste-poster);letter-spacing:.005em;text-transform:uppercase;color:#f7e3c4">Faroles</span><span class="l">cartel · 400 · 120/98 · 0.005em</span></div>
+<div class="r"><span style="font:600 88px/92px var(--taste-serif);letter-spacing:-.03em;color:#f9faf5">Luna llena</span><span class="l">título · 600 · 88/92 · -0.03em</span></div>
+<div class="r"><span style="font:500 28px/34px var(--taste-sans)">Cañada del Búho</span><span class="l">lugar · 500 · 28/34 · 0</span></div>
+<div class="r"><span style="font:500 22px/30px var(--taste-sans)">El camino se ve desde la última casa.</span><span class="l">texto · 500 · 22/30 · 0</span></div>
+<div class="r"><span style="font:500 20px/26px var(--taste-sans)">Neblina ligera</span><span class="l">estado · 500 · 20/26 · 0</span></div>
+<div class="r"><span style="font:700 19px/24px var(--taste-sans)">Aparta tu noche</span><span class="l">botón · 700 · 19/24 · 0</span></div>
+<div class="r"><span style="font:500 17px/22px var(--taste-sans);color:var(--taste-ink-soft)">Medianoche</span><span class="l">hora · 500 · 17/22 · 0</span></div>
+<div class="r" style="padding-bottom:26px"><span style="font:600 15px/20px var(--taste-sans);letter-spacing:.14em">NOVIEMBRE</span><span class="l">mes · 600 · 15/20 · 0.14em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · un día en el desierto, arrastra la hora" data-w="640" data-h="640">
+<style>:host{display:block;background:var(--taste-panel);color:var(--taste-ink)}.w{position:relative;width:640px;height:640px;font-family:var(--taste-sans);font-weight:500}canvas{width:640px;height:640px;image-rendering:pixelated;display:block}.p{position:absolute;left:52px;top:42px;font-size:28px;line-height:34px}.e{position:absolute;left:52px;top:78px;font-size:20px;line-height:26px}.t{position:absolute;top:496px;font-size:20px;line-height:24px;transform:translateX(-50%);white-space:nowrap}.x{position:absolute;top:601px;font-size:16px;line-height:20px;opacity:.72}input{position:absolute;left:34px;top:526px;width:568px;height:72px;margin:0;opacity:0;cursor:grab}input:active{cursor:grabbing}.f{position:absolute;left:30px;top:520px;width:576px;height:82px;border-radius:12px;pointer-events:none}input:focus-visible+.f{outline:2px solid var(--taste-ink)}.pause{position:absolute;right:46px;top:492px;background:none;border:1px solid currentColor;border-radius:99px;color:inherit;font:500 15px/20px var(--taste-sans);padding:4px 13px;cursor:pointer;opacity:.8}.pause:hover{opacity:1}.pause:focus-visible{outline:2px solid var(--taste-ink);outline-offset:3px}</style>
+<div class="w"><canvas role="img" aria-label="Paisaje desértico en pixel art que cambia de color con la hora"></canvas><div class="p">Mesa Quemada</div><div class="e"></div><div class="t"></div><input type="range" min="0" max="24" step="0.05" value="0" aria-label="Hora del día"><div class="f"></div><span class="x" style="left:54px">0 h</span><span class="x" style="left:186px">6 h</span><span class="x" style="left:314px">12 h</span><span class="x" style="left:446px">18 h</span><button class="pause" type="button">Pausa</button></div>
+</template>
+<script>taste.setup('signature', root => {
+  const { bay, hash, noise, fbm, clamp, mix, P, roller, mount } = PX, N = 320, H0 = 164, W0 = 236
+  // top/hor: tono del cielo arriba y en el horizonte; land: cuánto se aclara la tierra; edge: tono del marco
+  const E = {
+    noche: { p: P.noche, top: .15, hor: 3.5, land: 4.6, star: 1, night: 1, cloud: 0, edge: 2 },
+    alba: { p: P.alba, top: 2, hor: 5.5, land: 3.2, star: .5, night: 1, cloud: .4, edge: 3.3 },
+    rosa: { p: P.rosa, top: 3, hor: 5.6, land: 4.6, star: 0, night: 0, cloud: .6, edge: 6 },
+    teal: { p: P.teal, top: 3, hor: 5.5, land: 5.2, star: 0, night: 0, cloud: 1, edge: 6.4 },
+    dia: { p: P.dia, top: 3, hor: 5.3, land: 5.4, star: 0, night: 0, cloud: 1, edge: 6.4 },
+    lluvia: { p: P.lluvia, top: 2, hor: 5.6, land: 3.8, star: 0, night: 0, cloud: 0, rain: 1, edge: 5.5 },
+    ocaso: { p: P.ocaso, top: 3, hor: 6, land: 3.8, star: 0, night: 0, cloud: .8, edge: 6 },
+  }
+  const env = h => h < 5 ? 'noche' : h < 6.5 ? 'alba' : h < 8.5 ? 'rosa' : h < 11 ? 'teal' : h < 14 ? 'dia' : h < 17 ? 'lluvia' : h < 19.5 ? 'ocaso' : h < 21 ? 'alba' : 'noche'
+  const say = { noche: 'Noche despejada', alba: 'Sereno', rosa: 'Amanece 6:41', teal: 'Soleado', dia: 'Calor seco', lluvia: 'Chubasco', ocaso: 'Se mete el sol 19:12' }
+  const T = [12,11,10,9,8,8,9,12,16,20,24,27,30,32,27,22,21,23,21,19,17,15,14,13,12]
+  // Tierra: nivel 0..1 (−1 = cielo). mat 1 muro, 2 ventana
+  const land = new Float32Array(N * N).fill(-1), mat = new Uint8Array(N * N)
+  const at = (x, y, v, m = 0) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= N || y >= N) return; land[y * N + x] = v; mat[y * N + x] = m }
+  for (let x = 0; x < N; x++) { const t = H0 - 16 - fbm(x / 34, 3) * 20; for (let y = t | 0; y < H0; y++) at(x, y, .46 + (noise(x / 5, y / 3) - .5) * .16) }
+  for (const [cx, top, wt, wb, sh] of [[34, 104, 13, 46, 126], [122, 82, 25, 66, 116], [170, 96, 7, 30, 124]]) for (let x = cx - wb; x <= cx + wb; x++) { const d = x - cx, a = Math.abs(d) + (noise(x / 3, cx) - .5) * 5
+      const y0 = a < wt ? top + Math.floor(noise(x / 5, cx + 7) * 5) : a < wt + 4 ? top + 9 + (a - wt) * 5 : sh + (a - wt - 4) / (wb - wt - 4) * (H0 - sh) * .92 + (noise(x / 4, 1) - .5) * 4
+      for (let y = Math.max(0, y0 | 0); y < H0; y++) { const cliff = y < sh + noise(x / 4, 5) * 7, rib = noise(x / 2.6, y / 26 + cx)
+        let v = cliff ? (d < wt * .15 ? .74 : .24) + (rib - .5) * .5 - ((y - top) % 11 < 1.6 ? .16 : 0) : (d < 0 ? .58 : .28) + (noise(x / 7 - y / 9, y / 9) - .5) * .5
+        at(x, y, clamp(v, .04, .98)) } }
+  for (let x = 0; x < N; x++) { const t = H0 - 3 - Math.pow(noise(x / 6, 40), 2) * 13 - noise(x / 1.7, 8) * 3; for (let y = t | 0; y < H0 + 2; y++) at(x, y, .05 + (hash(x, y) > .72 ? .16 : 0)) }
+  // Casa de adobe, veleta de agua
+  const box = (x, y, w, h, v, m) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) at(x + i, y + j, v, m) }
+  box(214, 144, 26, 20, 1, 1); box(239, 137, 20, 27, .9, 1); box(259, 149, 15, 15, .8, 1)
+  box(213, 142, 28, 2, .5, 1); box(238, 135, 22, 2, .5, 1); box(258, 147, 17, 2, .5, 1); box(236, 144, 3, 20, .45, 1); box(257, 149, 2, 15, .4, 1)
+  for (let i = 0; i < 6; i++) box(216 + i * 4, 146, 1, 2, .1); for (let i = 0; i < 4; i++) box(241 + i * 5, 139, 1, 2, .1)
+  box(218, 151, 5, 5, 1, 2); box(246, 144, 5, 6, 1, 2); box(263, 153, 4, 4, 1, 2); box(228, 152, 6, 12, .05); box(220, 151, 1, 5, .05); box(248, 144, 1, 6, .05); box(209, 160, 70, 4, .06)
+  const VX = 293, VY = 112
+  for (let y = VY; y < H0; y++) { const s = 1.5 + (y - VY) * .13; at(VX - s, y, .04); at(VX + s, y, .04); if (y % 9 === 0) for (let x = -s; x < s; x++) at(VX + x, y, .04); const z = (y % 9) / 9 * 2 - 1; at(VX + z * s, y, .04) }
+  // Primer plano: borde, saguaros, agaves y pasto
+  const fore = new Uint8Array(N * N), fg = (x, y) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < N && y < N) fore[y * N + x] = 1 }
+  for (let x = 0; x < N; x++) { const t = W0 - 3 + noise(x / 22, 2) * 9 - noise(x / 2.2, 60) * 4; for (let y = t | 0; y < N; y++) fg(x, y) }
+  const limb = (x, y0, y1, r) => { for (let y = y0; y <= y1; y++) { const k = y - y0 < r ? Math.sqrt(r * r - (r - (y - y0)) ** 2) : r; for (let i = -Math.round(k); i <= k; i++) fg(x + i, y); if (y % 4 === 0) { fg(x - r - 1, y); fg(x + r + 1, y + 2) } } }
+  const sag = (x, top, r, arms) => { limb(x, top, 246, r); for (const [s, up, el, w] of arms) { limb(x + s * w, up, el, r - 1); for (let i = 0; i <= w; i++) for (let j = -r + 1; j < r; j++) fg(x + s * i, el + j) } }
+  sag(33, 148, 5, [[-1, 168, 196, 14], [1, 178, 206, 13]]); sag(66, 196, 3, [[1, 206, 220, 8]]); sag(286, 186, 4, [[-1, 200, 216, 10], [1, 194, 210, 11]])
+  for (const [x, y, s] of [[110, 240, 17], [226, 241, 21], [172, 243, 12]]) for (let k = -5; k <= 5; k++) for (let q = 0; q < s; q++) { const a = k * .27, w = (1 - q / s) * 2.2; for (let i = -w; i <= w; i++) fg(x + Math.sin(a) * q * 1.15 + i, y - Math.cos(a) * q) }
+  for (let k = 0; k < 110; k++) { const x = hash(k, 1) * N, h = 4 + hash(k, 2) * 12, l = (hash(k, 3) - .5) * 5; for (let q = 0; q < h; q++) fg(x + l * (q / h) ** 2, W0 + 5 - q) }
+  // Nubes: textura que se desplaza
+  const CW = 420, cl = new Float32Array(CW * H0)
+  for (const [cx, cy, s] of [[52, 104, 1], [236, 118, 1.25], [362, 96, .9]]) for (let k = 0; k < 9; k++) { const x0 = cx + (k - 4) * 9 * s, r = (12 - Math.abs(k - 3.6) * 1.9 + hash(k, cx) * 5) * s
+      for (let y = -r | 0; y <= 5; y++) for (let x = -r | 0; x <= r; x++) { const d = Math.hypot(x, y * 1.15) / r; if (d < 1 + (noise((x0 + x) / 3, (cy + y) / 3) - .5) * .3) { const i = (cy + y) * CW + ((x0 + x + CW) % CW | 0); cl[i] = Math.max(cl[i], .25 + clamp((-y / r) * .75 + (hash(k, 3) - .3) * .3, 0, .75)) } } }
+  const grain = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) grain[y * N + x] = fbm(x / 9, y / 2.2)
+  const disc = (h, e) => { if (e.rain) return { x: 160, y: -60, sun: 1 }
+    const sun = !e.night, q = sun ? (h - 6.2) / 13.6 : ((h < 12 ? h + 24 : h) - 19) / 11.6; return { x: mix(sun ? 22 : 40, sun ? 292 : 262, q), y: 158 - Math.sin(clamp(q) * Math.PI) * (sun ? 112 : 104), sun } }
+  const roll = roller(27, 56, 4)
+  let hour = 0, seen = 0, dOld = null, auto = true, cur = 'noche', prev = 'noche', since = -9, lastT = 0, hold = 0
+  const $ = s => root.querySelector(s), inp = $('input')
+  const draw = (b, t) => {
+    if (auto) { hold += t - lastT; if (hold > 1.6) hour += (t - lastT) * 1.15; if (hour >= 24) { hour = 0; hold = 0 } inp.value = hour } lastT = t
+    const k = env(hour); if (k !== cur) { dOld = disc(seen, E[cur]); prev = cur; cur = k; since = t } seen = hour
+    const prog = clamp((t - since) / .6), A = E[prev], B = E[cur], dA = dOld || disc(hour, A), dB = disc(hour, B), f = B.p, hh = Math.floor(hour)
+    const shift = Math.floor(t * 2), step = Math.floor(t * 5)
+    const sky = (e, d, x, y) => { let v = mix(e.top, e.hor, Math.pow(y / H0, 1.5)); const r = Math.hypot(x - d.x, y - d.y)
+      v += (e.night ? 2.1 : 1.5) * Math.exp(-Math.max(0, r - 15) / 17)
+      if (e.rain) v += (fbm((x + shift) / 38, y / 13) - .5) * 3.4 * (1 - y / H0 * .6); return v }
+    const ground = (e, i) => mat[i] === 2 ? (e.night || e.rain ? 9 : .6) : mat[i] === 1 ? (e.night ? .9 + land[i] * 1.5 : e.rain ? 2 + land[i] * 3.6 : 2.2 + land[i] * 4.7) : .1 + land[i] * e.land
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, br = bay(x, y); let e = B, d = dB
+      if (prog < 1 && prog * 1.7 - Math.hypot(x - dB.x, y - Math.max(0, dB.y)) / 330 * .7 < br) { e = A; d = dA }
+      let v
+      const ox = Math.max(26 - x, x - (N - 27), 0), oy = Math.max(26 - y, y - (N - 27), 0)
+      if (x < 6 || y < 6 || x >= N - 6 || y >= N - 6 || (ox && oy && ox * ox + oy * oy > 400)) v = e.edge
+      else if (fore[i]) v = 0
+      else if (y < H0) {
+        if (land[i] >= 0) v = ground(e, i)
+        else { v = sky(e, d, x, y); const r = Math.hypot(x - d.x, y - d.y)
+          if (r < 15.4) { v = 7; if (!d.sun) { const u = x - d.x, w = y - d.y; if (Math.hypot(u + 6, w + 3) < 4.4 || Math.hypot(u - 4, w + 7) < 2.8 || Math.hypot(u - 5, w - 4) < 5 && noise(x / 2 - (d.x >> 1), y / 2) > .3 || Math.hypot(u + 3, w - 9) < 2) v = 6 } }
+          else if (e.star && y < 128 && hash(x, y) > .9935) v = hash(y, x) * e.star > .35 && hash(x, y + (step >> 2)) > .12 ? 6 + (hash(x, 9) > .5) : 4.6
+          if (e.cloud) { const c = cl[y * CW + ((x + shift) % CW)]; if (c) v = Math.max(v * .4, (e.night ? 3.4 : 5.2) + c * 2.1 * (.5 + e.cloud / 2)) } } }
+      else { const q = y - H0, wob = Math.sin(y * .8 + t * 2.2) * (1 + q / 16), my = clamp(Math.round(H0 - 1 - q * 1.75 - 1), 0, H0 - 1), mx = clamp(Math.round(x + wob), 0, N - 1), m = my * N + mx
+        v = land[m] >= 0 ? ground(e, m) * (mat[m] === 2 ? 1 : .8) : sky(e, d, mx, my) - .55
+        const g = grain[y * N + ((x + (y & 1 ? shift : N - shift % N)) % N)]; v += (g - .5) * 3 * (q / 72 + .3)
+        if (!e.rain) { const hw = 4 + q * .42, u = Math.abs(x - d.x - wob * .8), band = Math.sin(y * 1.45 + noise(x / 5, y) * 2.4 - t * 3); if (u < hw * (.55 + noise(y * .9, step * .2) * .6) && band > -.15 && d.y < H0) v = 7 }
+        if (y === H0) v = .4 }
+      f0(b.a, i, e.p, v, br) }
+    if (B.rain) { for (let k = 0; k < 95; k++) { const s = hash(k, 5) * 70 + 150, q = (hash(k, 6) * 300 + t * s) % 260, x = hash(k, 7) * 360 - q * .3, L = 5 + hash(k, 8) * 6; for (let j = 0; j < L; j++) { const X = Math.round(x - j * .3 + 26), Y = Math.round(q + j) - 14; if (X > 7 && X < N - 8 && Y > 8 && Y < W0) b.set(X, Y, f[6]) } }
+      for (let k = 0; k < 16; k++) { const ph = (t * 1.3 + hash(k, 11)) % 1, id = Math.floor(t * 1.3 + hash(k, 11)), x = 14 + hash(k, id) * 290, y = 176 + hash(id, k) * 52, r = 2 + ph * 9; for (let a = 0; a < 40; a++) { const X = Math.round(x + Math.cos(a / 6.4) * r), Y = Math.round(y + Math.sin(a / 6.4) * r * .32); if (Y < W0 && !fore[Y * N + X]) b.set(X, Y, f[6]) } } }
+    for (let a = 0; a < 8; a++) { const g = a * Math.PI / 4 + t * (B.rain ? 3 : 1.1); for (let r = 3; r < 13; r++) { b.set(VX + Math.cos(g) * r, VY + Math.sin(g) * r, f[cur === 'noche' ? 4 : 0]); if (r > 6) b.set(VX + Math.cos(g + .13) * r, VY + Math.sin(g + .13) * r, f[cur === 'noche' ? 4 : 0]) } }
+    // Barras por hora y tirador
+    const TX = 27 + hour * 10.7
+    for (let k = 0; k < 24; k++) { const x = 27 + k * 11, h = Math.round((T[k] - 5) * 1.12) + 3; if (Math.abs(x + 4 - TX) < 14) continue; const past = x < TX; for (let y = 0; y < h; y++) for (let i = 0; i < 8; i++) if (past || !(k >= 14 && k < 17) || bay(x + i, y) < .5) b.set(x + i, 296 - y, f[past ? 6 : 3]) }
+    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) { const r = Math.hypot(x, y); let on = r < 7.6; if (B.night) on = on && Math.hypot(x - 4, y + 3) > 6.4; if (B.rain) on = r < 6.4 || (y < 0 && Math.abs(x) < (y + 9) * .8); if (on) b.set(TX + x, 281 + y, f[7]) }
+    const s = String(T[hh]).padStart(2, ' '); roll.set(s, t); roll.draw(b, 180, 22, 42, t, f[7], f[0])
+    for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) { const r = Math.hypot(x, y); if (r < 10.6 && r > 5) { b.set(277 + x + 2, 33 + y + 2, f[0]) } }
+    for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) { const r = Math.hypot(x, y); if (r < 10.6 && r > 5) b.set(277 + x, 33 + y, f[7]) }
+    $('.e').textContent = say[cur]; const te = $('.t'); te.textContent = hh % 24 === 0 ? 'Medianoche' : hh === 12 ? 'Mediodía' : hh + ':00'; te.style.left = clamp(TX * 2, 104, 480) + 'px'
+    inp.setAttribute('aria-valuetext', te.textContent + ', ' + T[hh] + ' grados, ' + say[cur])
+  }
+  const f0 = (a, i, p, v, br) => { const n = Math.floor(clamp(v, 0, 7) + br); a[i] = p[n > 7 ? 7 : n] }
+  const m = mount(root, 'canvas', N, N, draw, { fps: 20, still: 0 })
+  inp.addEventListener('input', () => { auto = false; hour = +inp.value; if (m.paused) { m.t += 1; m.paint(); m.t += 1; m.paint() } })
+  root.querySelector('.pause').addEventListener('click', () => { if (!m.paused) { auto = true; hold = 2 } })
+  return m.stop
+})</script>
+
+<template id="sky" data-name="Sky · seis horas en la misma trama" data-w="624" data-h="260">
+<style>:host{display:block;background:var(--taste-ground)}canvas{width:624px;height:260px;image-rendering:pixelated;display:block}</style>
+<canvas role="img" aria-label="Seis franjas de cielo tramado, de la noche al ocaso"></canvas>
+</template>
+<script>taste.setup('sky', root => { const { P, bay, clamp, hash, fbm, mix } = PX, L = [['noche', .1, 3.6, 40, 1], ['alba', 1.8, 6, 100, 0], ['rosa', 3, 6.2, 84, 0], ['teal', 2.8, 5.8, 46, 0], ['lluvia', 1.4, 6, 200, 0], ['ocaso', 2.6, 6.4, 92, 0]]
+  const m = PX.mount(root, 'canvas', 312, 130, b => { for (let y = 0; y < 130; y++) for (let x = 0; x < 312; x++) { const k = Math.min(5, x / 52 | 0), [n, a, z, dy, moon] = L[k], u = x - k * 52 - 26, r = Math.hypot(u, y - dy)
+      let v = mix(a, z, (y / 130) ** 1.4) + 1.8 * Math.exp(-Math.max(0, r - 11) / 12); if (n === 'lluvia') v += (fbm(x / 15, y / 8) - .5) * 4; if (n === 'noche' && hash(x, y) > .99) v = 6
+      if (r < 11) v = moon && Math.hypot(u - 5, y - dy + 3) < 9.5 ? v - 1 : 7
+      const hill = 112 - fbm(x / 16, 4) * 16; if (y > hill) v = y > hill + 9 + fbm(x / 6, 9) * 6 ? 0 : 1.6
+      b.set(x, y, P[n][Math.min(7, Math.floor(clamp(v, 0, 7) + bay(x, y)))]) } }); m.stop(); return m.stop })</script>
+
+<template id="digits" data-name="Motion · cifras que ruedan y se deshacen en trama" data-w="440" data-h="250">
+<style>:host{display:block;background:#1d8893}.w{position:relative}canvas{width:440px;height:250px;image-rendering:pixelated;display:block}.pause{position:absolute;right:16px;bottom:14px;background:none;border:1px solid currentColor;border-radius:99px;color:#f7efd0;font:500 15px/20px var(--taste-sans);padding:4px 13px;cursor:pointer}.pause:hover{background:#133f4a}.pause:focus-visible{outline:2px solid #f7efd0;outline-offset:3px}</style>
+<div class="w"><canvas role="img" aria-label="Una hora que avanza, con cada cifra rodando hacia arriba"></canvas><button class="pause" type="button">Pausa</button></div>
+</template>
+<script>taste.setup('digits', root => { const { P, bay, clamp } = PX, r = PX.roller(27, 56, 4), S = ['19:58', '19:59', '20:00', '20:01', '20:15', '20:30', '21:45', '22:00']
+  return PX.mount(root, 'canvas', 220, 125, (b, t) => { const p = P.teal; for (let y = 0; y < 125; y++) for (let x = 0; x < 220; x++) b.set(x, y, p[Math.floor(clamp(2.1 + y / 62, 0, 7) + bay(x, y))])
+    r.set(S[Math.floor(t / 1.3) % S.length], t); r.draw(b, 6, 24, 42, t, p[7], p[0]) }, { fps: 30, still: 0 }).stop })</script>
+
+<template id="halftone" data-name="Halftone · dunas de puntos y rana en trineo" data-w="640" data-h="320">
+<style>:host{display:block;background:var(--taste-ground-warm)}.w{position:relative;height:320px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}h3{position:absolute;left:38px;top:20px;margin:0;font:600 72px/76px var(--taste-serif);letter-spacing:-.03em;color:#f9faf5}.pause{position:absolute;right:16px;bottom:14px;background:var(--taste-ground-warm);border:1px solid currentColor;border-radius:99px;color:#f9faf5;font:500 15px/20px var(--taste-sans);padding:4px 13px;cursor:pointer}.pause:hover{background:#42423c}.pause:focus-visible{outline:2px solid #f9faf5;outline-offset:3px}</style>
+<div class="w"><canvas role="img" aria-label="Rana de píxeles con bufanda bajando dunas de puntos en trineo"></canvas><h3>Cuesta abajo</h3><button class="pause" type="button">Pausa</button></div>
+</template>
+<script>taste.setup('halftone', root => { const { noise, hash, clamp, REDUCED } = PX, cv = root.querySelector('canvas'), c = cv.getContext('2d'), btn = root.querySelector('.pause')
+  const S = ['......ggg...ggg......','.....gwwkg.gwwkg.....','.....gwwkg.gwwkg.....','....ggggggggggggg....','...ggggggggggggggg...','...gggddddddddddgg...','...gggggggggggggg....','...rrrrrrrrrrrrrr....','...rsrrsrrsrrsrrs....','...gggyyyyyyggg......','..dggggyyyyygggd..o..','..dddggyyyygg.dddo...','..dgg..ggg...gg.o....','bbbbbbbbbbbbbbbbbbbb.','.ppppppppppppppppppbb','..p...p....p...p.....']
+  const K = { g: '#7d9a4a', d: '#55702f', w: '#f9faf5', k: '#141412', r: '#d87757', s: '#b35a3f', y: '#c9cf8e', b: '#827dbe', p: '#c46785', o: '#c08535' }
+  let t = 0, last = 0, raf, paused = REDUCED.matches
+  const paint = () => { const W = cv.clientWidth, H = cv.clientHeight, q = devicePixelRatio || 1; if (cv.width !== W * q) { cv.width = W * q; cv.height = H * q } c.setTransform(q, 0, 0, q, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#6b6b69'; c.beginPath()
+    const g = 5, off = Math.floor(t * 9), far = Math.floor(t * 3), top = (n, s, a, y, o) => y - noise((n + o) / s, a) * 62 - noise((n + o) / s * 2.7, a + 3) * 16
+    for (let i = 0; i < W / g; i++) for (let j = 0; j < H / g; j++) { const x = i * g + 2.5, y = j * g + 2.5; let r = 0
+        const a = top(i, 26, 1, 222, far), b = top(i, 34, 7, 288, off)
+        if (y > b) { const d = y - b; r = d < 34 ? 1.75 - d / 60 : d < 90 ? .8 : .6; if (noise((i + off) / 9, j / 3) > .72) r = .5 } else if (y > a) { const d = y - a; r = d < 14 ? 1.5 : d < 44 ? .75 : 0; if (noise((i + far) / 5, j / 3) > .66) r = 0 }
+        else if (hash(i, j) > .988 && !(y < 100 && x < 450)) r = .8 + hash(j, i)
+        const sx = Math.abs(i - 113), sy = Math.abs(j - 9); if (sx * sy === 0 && sx + sy < 6) r = 1.9 - (sx + sy) * .24; else if (sx < 3 && sy < 3) r = 1
+        if (r) { c.moveTo(x + r, y); c.arc(x, y, r, 0, 7) } }
+    c.fill(); const u = 5, bob = [0, 0, 1, 1, 0, -1][Math.floor(t * 7) % 6], X = 150, Y = 182 + bob * u
+    S.forEach((row, j) => [...row].forEach((ch, i) => { if (K[ch]) { c.fillStyle = K[ch]; c.fillRect(X + i * u, Y + j * u, u + .3, u + .3) } }))
+    c.fillStyle = K.r; for (let i = 0; i < 9; i++) c.fillRect(X + 15 - i * u, Y + 36 + Math.round(Math.sin(i * .9 + t * 9)) * u, u + .3, i > 7 ? u : u * 2) // bufanda al viento
+    c.fillStyle = '#f0f4ff'; for (let k = 0; k < 6; k++) { const p = (t * 1.1 + k / 6) % 1, s = p < .5 ? 8 : 5; c.fillRect(Math.round((X - 6 - p * 105) / 5) * 5, Math.round((Y + 66 - Math.sin(p * 3) * 28 * hash(k, 2)) / 5) * 5, s, s) } }
+  const loop = n => { raf = requestAnimationFrame(loop); if (n - last < 48) return; const d = Math.min(.1, (n - last) / 1000); last = n; if (!paused) { t += d; paint() } }
+  const label = () => btn.textContent = paused ? 'Reanudar' : 'Pausa'; btn.onclick = () => { paused = !paused; label() }; label()
+  const ro = new ResizeObserver(paint); ro.observe(cv); raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); ro.disconnect() } })</script>
+
+<template id="poster" data-name="Lettering · cartel de dos líneas, crema y rojo" data-w="700">
+<style>:host{display:block;background:#04162f}.w{padding:38px 20px 34px;text-align:center;font:400 120px/98px var(--taste-poster);text-transform:uppercase;letter-spacing:.005em;color:#f7e3c4}b{font-weight:400;display:block;color:var(--taste-accent)}p{margin:22px 0 0;font:500 22px/30px var(--taste-sans);text-transform:none;letter-spacing:0}</style>
+<div class="w">Nueve mesas<b>Un solo comal</b><p>Cocinamos hasta que se apaga la última brasa.</p></div>
+</template>
+
+<template id="button" data-name="Button · cápsula roja de doble filo y sus estados" data-w="680">
+<style>:host{display:block;background:#04162f}.g{padding:34px;display:grid;grid-template-columns:repeat(2,1fr);gap:26px 24px;justify-items:center}button{position:relative;width:282px;height:54px;border:1px solid var(--taste-lamp);border-radius:99px;background:var(--taste-accent);color:#fff3dc;font:700 19px/24px var(--taste-sans);cursor:pointer;transition:background .12s steps(3),color .12s steps(3)}button::before{content:"";position:absolute;inset:3px;border:1px solid #f7e3c4;border-radius:99px;pointer-events:none}button:hover,.h{background:#d42408}button:active,.a{background:#f7e3c4;color:#8f1a08}button:active::before,.a::before{border-color:var(--taste-accent)}button:focus-visible,.f{outline:2px solid var(--taste-ink);outline-offset:4px}button:disabled{background:#42212c;border-color:#6d3a3c;color:#c9a99a;cursor:not-allowed}button:disabled::before{border-color:#6d3a3c}@media (prefers-reduced-motion:reduce){button{transition:none}}</style>
+<div class="g"><button type="button">Aparta tu mesa</button><button type="button" class="h">Ver el camino</button><button type="button" class="a">Llamar a la cocina</button><button type="button" class="f">Escoger la noche</button><button type="button" disabled>Lleno este sábado</button><button type="button">Mandar recado</button></div>
+</template>
+
+<template id="tabs" data-name="Tabs · meses con uno encendido y pestaña de borde" data-w="700" data-h="190">
+<style>:host{display:block;background:#04162f;color:#f7e3c4}.w{position:relative;height:190px;margin-left:24px;border-left:1px solid var(--taste-line)}.s{position:absolute;left:-1px;top:18px;height:150px;width:36px;border:2px solid #c98a1f;border-radius:0 8px 8px 0;background:var(--taste-ground);color:#e0a035;writing-mode:vertical-rl;transform:none;font:500 15px/20px var(--taste-serif);letter-spacing:.08em;cursor:pointer;padding:0}.s span{transform:rotate(180deg);display:inline-block}.s::before,.s::after{content:"";position:absolute;left:50%;width:5px;height:5px;margin-left:-4.5px;border:2px solid currentColor;border-radius:9px}.s::before{top:11px}.s::after{bottom:11px}.s:hover,.s:active{background:#c98a1f;color:var(--taste-ground)}.m{position:absolute;left:66px;right:28px;top:74px;border-top:1px solid rgba(247,227,196,.45);display:flex;justify-content:space-between;padding-top:6px}.m button{background:none;border:0;color:inherit;font:600 15px/20px var(--taste-sans);letter-spacing:.14em;padding:8px 5px;cursor:pointer}.m button:hover{color:var(--taste-lamp)}.m button[aria-pressed=true]{color:#ff4a2e}button:focus-visible{outline:2px solid var(--taste-ink);outline-offset:2px}</style>
+<div class="w"><button class="s" type="button"><span>LA CARTA</span></button><div class="m" role="group" aria-label="Mes"></div></div>
+</template>
+<script>taste.setup('tabs', root => { const m = root.querySelector('.m'); m.innerHTML = 'ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC'.split(' ').map((x, i) => `<button type="button" aria-pressed="${i === 10}">${x}</button>`).join('')
+  m.onclick = e => { const b = e.target.closest('button'); if (b) m.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)) } })</script>
+
+<template id="glow" data-name="Glow · brasero que enciende la hierba" data-w="400" data-h="360">
+<style>:host{display:block;background:#0f1433}.w{position:relative}canvas{width:400px;height:360px;image-rendering:pixelated;display:block}.pause{position:absolute;right:14px;top:14px;background:none;border:1px solid currentColor;border-radius:99px;color:var(--taste-ink);font:500 15px/20px var(--taste-sans);padding:4px 13px;cursor:pointer}.pause:hover{background:#2a3b58}.pause:focus-visible{outline:2px solid var(--taste-ink);outline-offset:3px}</style>
+<div class="w"><canvas role="img" aria-label="Brasero encendido de noche que pinta de naranja la hierba y una barda de piedra"></canvas><button class="pause" type="button">Pausa</button></div>
+</template>
+<script>taste.setup('glow', root => { const { hex, hash, noise, fbm, bay, mix, clamp } = PX, C = 'f5df92 f1c65f f48d10 cd7a2e 9a4818 52212e'.split(' ').map(h => hex('#' + h)), G = '16282b 26413a 33523a 445b3d 6d7a35'.split(' ').map(h => hex('#' + h)), S = '0b132a 1b2846 2a3b58 405470 60749d 8fa3c4'.split(' ').map(h => hex('#' + h))
+  const cx = 66, gy = 128, W = 133, H = 120
+  return PX.mount(root, 'canvas', W, H, (b, t) => { const st = Math.floor(t * 7), fl = 1 + (hash(st, 1) - .5) * .16
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const br = bay(x, y), d = Math.hypot(x - cx, (y - 84) * 1.5), li = clamp(1.15 * fl - d / 62)
+        if (y < 58) { const c = fbm(x / 26 + t * .02, y / 9); b.set(x, y, hash(x, y) > .993 ? C[3] : S[Math.floor(clamp((c - .38) * 5, 0, 2.2) + br)]) }
+        else if (y < 80) { // barda de piedra: canto frío, cara cálida cerca del fuego
+          const row = Math.floor((y - 58 + (noise(x / 9, 2) - .5) * 3) / 7), sx = x + row * 8 + noise(row, 3) * 6, w = 15, e = ((sx % w) + w) % w, ry = (y - 58) % 7, id = hash(Math.floor(sx / w), row)
+          const joint = e < 1.4 || ry < 1; const lum = joint ? 0 : 1 + id * 1.4 + (ry < 2.5 ? 1.5 : 0)
+          b.set(x, y, y < 58 + noise(x / 4, 8) * 3 ? S[1] : li * 1.25 > br + (joint ? .35 : .22) ? C[joint ? 5 : ry < 3 ? 3 : 4] : S[Math.floor(clamp(lum, 0, 4) + br * .8)]) }
+        else { const g = noise(x / 5, y / 2.5) * 3 + hash(x, y >> 1) * 1; b.set(x, y, G[Math.floor(clamp(g - .4, 0, 3.4) + br * .6)]) } }
+    for (let k = 0; k < 330; k++) { // pinceladas cortas y horizontales, más densas cerca de la luz
+      const a = hash(k, 21) * 6.283, r = 10 + hash(k, 22) ** 1.5 * 62, x = cx + Math.cos(a) * r, y = 101 + Math.sin(a) * r * .34, p = 1.1 * fl - r / 70; if (y < 81 || hash(k, 23 + (st >> 1) % 2) > p + .3) continue
+      const col = r < 18 ? 1 : r < 30 ? 2 : r < 48 ? 3 : 4, L = 2 + hash(k, 24) * 4; b.rect(Math.round(x), Math.round(y), L | 0, 1, C[col]) }
+    for (let k = 0; k < 150; k++) { const x = hash(k, 31) * W, y = 83 + hash(k, 32) * 36, h = 2 + hash(k, 33) * 4, near = Math.abs(x - cx) < 34; for (let j = 0; j < h; j++) b.set(x, y - j, G[near && j > h - 2 ? 4 : 2 + (k % 2)]) }
+    for (let y = 0; y < 5; y++) for (let x = -22; x < 22; x++) if ((x / 22) ** 2 + ((y - 2) / 2.6) ** 2 < 1) b.set(cx + x, 104 + y, C[2 + (Math.abs(x) > 14)])
+    // olla de barro con ventanas
+    for (let y = 80; y < 105; y++) { const u = (y - 80) / 25, hw = Math.round(9 + Math.sin(u * 2.75 + .2) * 6.5); for (let x = -hw; x <= hw; x++) b.set(cx + x, y, x < -hw + 2 ? C[3] : x > hw - 3 ? hex('#33141f') : y > 101 ? hex('#33141f') : C[4 + (bay(x + 64, y) < clamp((x + 6) / 18))]) }
+    for (const wx of [-10, -3, 4]) for (let y = 87; y < 98; y++) for (let x = 0; x < 5; x++) if (!(y === 87 && (x === 0 || x === 4))) b.set(cx + wx + x + 0, y, C[x === 0 ? 2 : y > 95 ? 1 : 0])
+    b.rect(cx - 12, 78, 25, 3, C[3]); b.rect(cx - 12, 80, 25, 1, hex('#33141f'))
+    for (let x = -10; x <= 10; x++) { const h = (1 - (x / 10.5) ** 2) * (15 + noise(x / 2.6 + 9, t * 5) * 17); for (let y = 0; y < h; y++) { const q = y / h + Math.abs(x) / 17; b.set(cx + x + Math.round(Math.sin(y / 5 + t * 6) * y / 14), 78 - y, C[q < .38 ? 0 : q < .62 ? 1 : q < .92 ? 2 : 3]) } }
+    for (let k = 0; k < 9; k++) { const p = (t * .35 + hash(k, 41)) % 1; b.set(cx + (hash(k, 42) - .5) * 24 + Math.sin(p * 7 + k) * 5, 62 - p * 56, C[p < .5 ? 2 : 3]) } }, { fps: 14, still: 1 }).stop })</script>
+
+<template id="rim" data-name="Scratch light · nopal al filo de la luna" data-w="420" data-h="440">
+<style>:host{display:block;background:#04162f}canvas{width:420px;height:440px;image-rendering:pixelated;display:block}</style>
+<canvas role="img" aria-label="Nopal casi negro con filos crema raspados por la luz de la luna y dos tunas encendidas"></canvas>
+</template>
+<script>taste.setup('rim', root => { const { hex, hash, noise, fbm, clamp } = PX, W = 210, H = 220, bg = hex('#04162f'), sp = hex('#0c2747'), mid = hex('#1f4568'), dk = hex('#020c1c'), cr = hex('#f1d0a0'), am = hex('#f48d10'), rd = hex('#f73217')
+  // pencas: x, y, semiejes, giro
+  const Q = [[100, 176, 23, 33, .05], [68, 132, 20, 29, -.5], [118, 122, 21, 31, .22], [44, 92, 16, 23, -.62], [82, 84, 16, 24, -.05], [146, 82, 17, 25, .5], [112, 70, 14, 22, .02], [168, 46, 12, 18, .42], [60, 54, 11, 17, .12]]
+  const m = PX.mount(root, 'canvas', W, H, b => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) b.set(x, y, hash(x, y) > .93 && noise(x / 2, y / 2) > .5 ? sp : bg)
+    for (const [px, py, a, c, g] of Q) for (let y = -c - 4; y <= c + 4; y++) for (let x = -c - 4; x <= c + 4; x++) { const u = x * Math.cos(g) + y * Math.sin(g), v = -x * Math.sin(g) + y * Math.cos(g), X = Math.round(px + x), Y = Math.round(py + y)
+        const wob = (noise(X / 4, Y / 4) - .5) * .07, taper = 1 - v / c * .16, r = Math.hypot(u / (a / taper * 1), v / c) + wob; if (r > 1) { if (r < 1.07) b.set(X, Y, dk); continue }
+        const nx = u / a, ny = v / c, lx = nx * Math.cos(g) - ny * Math.sin(g), ly = nx * Math.sin(g) + ny * Math.cos(g), li = lx * .8 - ly * .6 // luna arriba a la derecha
+        const gr = fbm(X / 3.1, Y / 3.1), edge = clamp((r - .55) / .45); let k = dk
+        if (li > 0 && edge * li * 1.75 + (gr - .5) * 1.5 > .74) k = cr; else if (li > -.35 && gr + edge * .22 > .68) k = mid; else if (hash(X, Y) > .95) k = sp
+        const au = ((u + 60) % 8 + 8) % 8, av = ((v + 60 + (Math.floor((u + 60) / 8) & 1) * 4) % 9 + 9) % 9; if (r < .86 && au < 1.2 && av < 1.2) { k = cr; if (li > -.1) { b.set(X + 1, Y - 1, cr) } }
+        b.set(X, Y, k) }
+    const tuna = (x, y, c, lit) => { for (let j = -6; j <= 5; j++) for (let i = -4; i <= 4; i++) if ((i / 3.8) ** 2 + (j / 5.6) ** 2 < 1) b.set(x + i, y + j, i > 1 ? cr : j < -3 ? lit : c) }
+    tuna(110, 45, rd, am); tuna(58, 33, am, cr); tuna(174, 25, am, cr)
+    for (let x = 0; x < W; x++) { const t = 203 + fbm(x / 12, 6) * 12; for (let y = t | 0; y < H; y++) { const g = fbm(x / 4, y / 2); b.set(x, y, y < t + 3 && g > .42 ? cr : g > .62 ? mid : dk) } }
+  }); m.stop(); return m.stop })</script>
+
+<template id="application" data-name="Application · pase del tren nocturno" data-w="480">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font:500 17px/22px var(--taste-sans)}.v{position:relative}canvas{width:480px;height:340px;image-rendering:pixelated;display:block}.p{position:absolute;left:30px;top:26px;font-size:28px;line-height:34px}.e{position:absolute;left:30px;top:62px;font-size:20px;line-height:26px}.b{padding:20px 30px 30px}.r{display:flex;justify-content:space-between;color:var(--taste-ink-soft);margin-bottom:22px}.r b{display:block;color:var(--taste-ink);font-weight:500;font-size:20px;line-height:26px}.a{display:flex;gap:18px;align-items:center}.go{position:relative;flex:1;height:54px;border:1px solid var(--taste-lamp);border-radius:99px;background:var(--taste-accent);color:#fff3dc;font:700 19px/24px var(--taste-sans);cursor:pointer}.go::before{content:"";position:absolute;inset:3px;border:1px solid #f7e3c4;border-radius:99px;pointer-events:none}.go:hover{background:#d42408}.go:active{background:#f7e3c4;color:#8f1a08}.pause{background:none;border:1px solid currentColor;border-radius:99px;color:var(--taste-ink);font:500 17px/22px var(--taste-sans);padding:15px 20px;cursor:pointer}.pause:hover{background:var(--taste-panel)}button:focus-visible{outline:2px solid var(--taste-ink);outline-offset:4px}</style>
+<div class="v"><canvas role="img" aria-label="Tren nocturno con ventanas encendidas cruzando el llano; faltan las 5 y 20 para llegar"></canvas><div class="p">Nocturno 14</div><div class="e">A tiempo</div></div>
+<div class="b"><div class="r"><span>Coche<b>3, litera</b></span><span>Lugar<b>12 alto</b></span><span>Baja en<b>Valle Hondo</b></span></div><div class="a"><button class="go" type="button">Despiértame al llegar</button><button class="pause" type="button">Pausa</button></div></div>
+</template>
+<script>taste.setup('application', root => { const { P, bay, clamp, hash, noise, fbm, mix, hex } = PX, p = P.noche, W = 240, H = 170, r = PX.roller(14, 36, 3), am = hex('#f48d10'), ye = hex('#f5df92'), bk = hex('#050b16'); r.set('05:20', 0)
+  return PX.mount(root, 'canvas', W, H, (b, t) => { const far = Math.floor(t * 4), near = Math.floor(t * 22), ry = 124
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = mix(.1, 3.6, (y / 112) ** 1.6), m = Math.hypot(x - 44, y - 84); v += 2 * Math.exp(-Math.max(0, m - 10) / 14)
+        if (m < 10.5) v = Math.hypot(x - 49, y - 81) < 8.5 ? v - .8 : 7; else if (y < 92 && hash(x, y) > .993) v = 6.4
+        const h1 = 104 - fbm((x + far) / 30, 5) * 30; if (y > h1) v = 1.1 + (y - h1 < 3 + noise((x + far) / 4, y / 3) * 7 ? 2 : .2) + (fbm((x + far) / 6, y / 4) - .5) * 1.4
+        if (y > 110) v = .9 + (fbm((x + near) / 9, y / 2) - .5) * 1.6; if (y >= ry + 5) v = .15
+        b.set(x, y, p[Math.floor(clamp(v, 0, 7) + bay(x, y))]) }
+    for (let k = 0; k < 5; k++) { const x = Math.round(250 - (t * 22 + k * 64) % 320), y0 = 98; b.rect(x, y0, 1, ry + 4 - y0, bk); b.rect(x - 4, y0 + 2, 9, 1, bk) }
+    b.rect(0, ry + 4, W, 1, p[4]); for (let x = 0; x < W; x++) if ((x + near) % 7 < 3) b.set(x, ry + 6, p[2])
+    const car = (x, w, n) => { b.rect(x, ry - 17, w, 17, bk); b.rect(x + 1, ry - 18, w - 2, 1, p[6]); b.rect(x, ry - 5, w, 1, p[4]); for (let i = 0; i < n; i++) { const wx = x + 5 + i * 10, on = hash(i, x + 90) > .22; b.rect(wx, ry - 14, 6, 6, on ? am : p[2]); if (on) { b.rect(wx + 1, ry - 14, 4, 4, ye); for (let j = 0; j < 9; j++) for (let q = 0; q < 6; q++) if (bay(wx + q + near, j) > .3 + j * .08) b.set(wx + q - j, ry + 8 + j, am) } } for (const o of [6, 12, w - 14, w - 8]) { b.rect(x + o, ry, 4, 4, bk); b.set(x + o + 1 + Math.floor(t * 9) % 2, ry + 1, p[5]) } }
+    car(-22, 66, 6); car(47, 66, 6); car(116, 56, 5); b.rect(44, ry - 4, 3, 2, bk); b.rect(113, ry - 4, 3, 2, bk); b.rect(172, ry - 4, 3, 2, bk)
+    b.rect(175, ry - 17, 34, 17, bk); for (let j = 0; j < 13; j++) b.rect(209, ry - 13 + j, Math.round(3 + j * .7), 1, bk); b.rect(176, ry - 18, 32, 1, p[6]); b.rect(200, ry - 14, 6, 5, ye); b.rect(175, ry - 5, 42, 1, hex('#f73217')); for (const o of [181, 188, 200, 207]) b.rect(o, ry, 4, 4, bk)
+    b.rect(216, ry - 5, 2, 2, ye); for (let x = 0; x < 24; x++) for (let y = -x * .28; y < x * .32; y++) if (bay(x, y + 64 | 0) > x / 26) b.set(218 + x, ry - 4 + Math.round(y), y < 0 ? p[6] : ye)
+    r.draw(b, 112, 13, 23, 0, p[7], bk)
+    for (let k = 0; k < 30; k++) b.rect(15 + k * 7, 153, 5, 5, k < 21 ? p[6] : k === 21 && Math.floor(t * 2) % 2 ? p[7] : p[3])
+  }, { fps: 16, still: 1 }).stop })</script>
+</body></html>

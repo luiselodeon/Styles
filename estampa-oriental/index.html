@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Estampa oriental</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Shippori+Mincho:wght@500;700&display=swap">
+<style>
+  :root { --canvas: #e9e7e1; --canvas-ink: #6b675e; }
+  :root {
+    --taste-ground: #ddcaa2;
+    --taste-light: #ede6c3;
+    --taste-ink: #19241f;
+    --taste-ink-soft: #5b4636;
+    --taste-night: #1c3343;
+    --taste-blue: #4b6d77;
+    --taste-teal: #244c4d;
+    --taste-accent: #c94c29;
+    --taste-accent-deep: #9d2e13;
+    --taste-dusk: #d99252;
+    --taste-display: "Yuji Boku", serif;
+    --taste-serif: "Shippori Mincho", serif;
+  }
+</style>
+<script src="canvas.js"></script></head><body>
+<!--
+TASTE · Estampa oriental
+Source:   references/ref4-1.jpg a ref4-4.jpg, reunidas en source.png · 2026-12-28
+          Tres siguen la estampa japonesa en madera (rama en flor, montaña, torii); ref4-2 es gouache de tema
+          chino. Comparten bermellón contra azul verdoso, papel crema, veta y color que se degrada.
+          source.png is the reference: not committed, remove it before sharing
+Feels:    sereno y nocturno; color mate impreso en papel viejo, tinta que respira y un bermellón que manda
+Rules:    - Cielo en degradado de 4 tonos: noche #102030, #1c3343, azul #4b6d77 y ocaso #d99252 en el último 20%
+          - Bermellón #c94c29 en 7-15% de la vista y en un motivo y su sello; su sombra es #9d2e13, nunca negro
+          - Contorno de tinta #19241f de 1 a 3px, afilado en las puntas; dentro, trazos de 0.6 a 1.2px
+          - Nada plano: veta horizontal y grano de ±10% de luz, con motas de papel en ≈ 3% de lo oscuro
+          - El blanco es papel: #ede6c3 en luces y #ddcaa2 en fondos; ni #ffffff ni gris neutro
+          - Título de brocha 400 a 64/72 y -0.04em, ≈ 3.7× el texto de 17/27 en 500; máximo 3 tamaños por pieza
+Swaps:    caligrafía a pincel → Yuji Boku; texto de apoyo (no existe en la fuente) → Shippori Mincho; licencia abierta
+          Colores medidos en los originales. A ojo (≈): grosores de línea, fuerza de la veta y tamaños de letra
+Avoid:    degradados brillantes, sombras difuminadas, contorno de grosor uniforme, caligrafía inventada, dorado metálico,
+          mezclar símbolos chinos y japoneses como si fueran lo mismo
+-->
+<template id="source" data-name="Source · las cuatro estampas de references/" data-w="720">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:20px}img{display:block;width:680px;height:680px}p{margin:12px 0 0;font:500 13px/19px var(--taste-serif);color:var(--taste-ink-soft)}</style>
+<div class="w"><img src="source.png" alt="Las cuatro imágenes de referencia"><p>source.png · 1400×1400 · hoja con ref4-1 a ref4-4 de references/. Obra de sus autores, solo para comparar.</p></div>
+</template>
+<template id="palette" data-name="Palette · azul de noche, papel viejo y un bermellón" data-w="700">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-family:var(--taste-serif)}.w{padding:28px}.s{display:flex;height:132px;outline:1.5px solid var(--taste-ink)}.k{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 16px;margin-top:24px;font:500 13px/18px var(--taste-serif)}.k i{display:block;height:44px;margin-bottom:7px;outline:1px solid var(--taste-ink)}b{font-weight:700;display:block;font-size:14px}span{color:var(--taste-ink-soft)}</style>
+<div class="w"><div class="s"><div style="flex:19.7;background:#52655b"></div><div style="flex:19.4;background:#4b6d77"></div><div style="flex:12.3;background:#c94c29"></div><div style="flex:9.3;background:#a6835e"></div><div style="flex:8.8;background:#5b4636"></div><div style="flex:6.3;background:#ddcaa2"></div><div style="flex:6.2;background:#19241f"></div><div style="flex:5.9;background:#244c4d"></div><div style="flex:4.7;background:#1c3343"></div><div style="flex:4.0;background:#9d2e13"></div><div style="flex:3.2;background:#d99252"></div><div style="flex:1.0;background:#ede6c3"></div></div><div class="k"><div><i style="background:#52655b"></i><b>Verde bruma</b>#52655b · 20%<br><span>cielo y agua en calma</span></div><div><i style="background:#4b6d77"></i><b>Azul</b>#4b6d77 · 19%<br><span>fondo de rama, cielo medio</span></div><div><i style="background:#c94c29"></i><b>Bermellón</b>#c94c29 · 12%<br><span>el motivo: farol, follaje, madera</span></div><div><i style="background:#a6835e"></i><b>Ocre</b>#a6835e · 9%<br><span>ocaso, nubes en bandas</span></div><div><i style="background:#5b4636"></i><b>Tinta suave</b>#5b4636 · 9%<br><span>madera, texto secundario</span></div><div><i style="background:#ddcaa2"></i><b>Papel</b>#ddcaa2 · 6%<br><span>fondo, nubes, orillas</span></div><div><i style="background:#19241f"></i><b>Tinta</b>#19241f · 6%<br><span>contorno, monte, noche cerrada</span></div><div><i style="background:#244c4d"></i><b>Verde hondo</b>#244c4d · 6%<br><span>franja de agua, hojas</span></div><div><i style="background:#1c3343"></i><b>Noche</b>#1c3343 · 5%<br><span>cielo alto, agua honda</span></div><div><i style="background:#9d2e13"></i><b>Bermellón hondo</b>#9d2e13 · 4%<br><span>sombra del rojo</span></div><div><i style="background:#d99252"></i><b>Ocaso</b>#d99252 · 3%<br><span>horizonte, luz de farol</span></div><div><i style="background:#ede6c3"></i><b>Papel claro</b>#ede6c3 · 1%<br><span>pétalos, espuma, luna</span></div></div></div>
+</template>
+<template id="fonts" data-name="Fonts · pincel de título y mincho de texto" data-w="660">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-family:var(--taste-serif)}.c{padding:28px 32px;display:grid;grid-template-columns:170px 1fr;gap:10px 24px;align-items:center}.c+.c{border-top:1.5px solid var(--taste-ink)}.a{font-size:112px;line-height:1.1}.s{font-size:20px;line-height:31px;overflow-wrap:anywhere}.c:first-of-type .u{letter-spacing:-.04em}.c small,.m{letter-spacing:0}.u{grid-column:1/-1;font-size:25px;line-height:36px}small,.m{font:500 13px/19px var(--taste-serif);color:var(--taste-ink-soft)}small{margin-left:10px}.m{grid-column:1/-1}</style>
+<div class="c" style="font-family:var(--taste-display)"><div class="a">Aa</div><div class="s">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóúü ¿? ¡! 0123456789</div><div class="u">Baja la niebla al río <small>400 · títulos y sellos</small></div><div class="m">Yuji Boku, en lugar de la caligrafía a pincel de las estampas</div></div>
+<div class="c"><div class="a" style="font-weight:700">Aa</div><div class="s" style="font-weight:500">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóúü ¿? ¡! 0123456789</div><div class="u" style="font-weight:700">Tinta, veta y papel <small>700 · subtítulos y datos</small></div><div class="u" style="font-weight:500">Tinta, veta y papel <small>500 · texto y notas</small></div><div class="m">Shippori Mincho, compañera para leer; las referencias solo tienen caligrafía</div></div>
+</template>
+<template id="type-scale" data-name="Type scale · del título a la nota" data-w="720">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink)}.w{padding:20px 30px}.r{display:grid;grid-template-columns:1fr 196px;gap:20px;align-items:baseline;padding:14px 0;border-top:1px solid #a6835e}.r:first-child{border:0}.l{font:500 13px/18px var(--taste-serif);color:var(--taste-ink-soft)}</style>
+<div class="w"><div class="r"><span style="font:400 64px/72px var(--taste-display);letter-spacing:-0.04em;white-space:nowrap">Cruza el otoño</span><span class="l">título · 400 · 64/72 · -0.04em</span></div>
+<div class="r"><span style="font:400 34px/44px var(--taste-display);letter-spacing:-0.04em">Tres barcas y un farol</span><span class="l">subtítulo · 400 · 34/44 · -0.04em</span></div>
+<div class="r"><span style="font:700 21px/30px var(--taste-serif)">Lámina siete, segunda tirada</span><span class="l">dato · 700 · 21/30 · 0</span></div>
+<div class="r"><span style="font:500 17px/27px var(--taste-serif)">El azul se aclara al llegar al agua y el papel queda a la vista donde termina la plancha.</span><span class="l">texto · 500 · 17/27 · 0</span></div>
+<div class="r"><span style="font:500 13px/19px var(--taste-serif);letter-spacing:.04em">Madera de cerezo, cinco tintas</span><span class="l">nota · 500 · 13/19 · 0.04em</span></div></div>
+</template>
+<template id="signature" data-name="Signature · puente bermellón sobre la garganta al ocaso" data-w="960">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:28px}canvas{display:block;width:904px;height:580px;outline:2px solid var(--taste-ink)}</style>
+<div class="w"><canvas role="img" aria-label="Estampa de un puente bermellón entre dos peñascos, con el sol poniente bajo el arco y pinos sobre la niebla"></canvas></div>
+</template>
+<template id="gradation" data-name="Gradation · tres cielos que se aclaran, con veta y nubes en bandas" data-w="680">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:26px}canvas{display:block;width:628px;height:330px}</style>
+<div class="w"><canvas role="img" aria-label="Tres planchas de color degradado: noche a ocaso, azul a papel y verde a crema"></canvas></div>
+</template>
+<template id="keyline" data-name="Keyline · carpa en contorno de tinta" data-w="620">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:24px}canvas{display:block;width:572px;height:400px}</style>
+<div class="w"><canvas role="img" aria-label="Carpa crema con manchas bermellón, dibujada con línea de tinta sobre agua azul"></canvas></div>
+</template>
+<template id="gouache" data-name="Gouache · sombrilla roja, varillas y pincel seco" data-w="520">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:24px}canvas{display:block;width:472px;height:430px}</style>
+<div class="w"><canvas role="img" aria-label="Sombrilla de papel roja vista desde arriba, pintada con pincel seco sobre fondo oscuro"></canvas></div>
+</template>
+<template id="combed-rock" data-name="Combed ink · cerros peinados y bruma de papel" data-w="660">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:24px}canvas{display:block;width:612px;height:330px}</style>
+<div class="w"><canvas role="img" aria-label="Cerros oscuros de trazo peinado que salen de una bruma crema"></canvas></div>
+</template>
+<template id="lettering" data-name="Lettering · título en columna y sello" data-w="440">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:24px}.p{position:relative;width:392px;height:430px}canvas{display:block;width:392px;height:430px}</style>
+<div class="w"><div class="p"><canvas role="img" aria-label="Columna de caligrafía con las cuatro estaciones, primavera, verano, otoño e invierno, y un sello rojo"></canvas></div></div>
+</template>
+<template id="application" data-name="Application · cartel para una noche de agaves" data-w="580">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink)}.w{padding:20px}.p{position:relative;width:540px;height:780px;outline:2px solid var(--taste-ink)}canvas{display:block;width:540px;height:780px}h3,p{position:absolute;margin:0}h3{left:34px;top:30px;font:400 64px/72px var(--taste-display);letter-spacing:-0.04em;color:var(--taste-light)}.d{left:34px;top:672px;font:700 21px/30px var(--taste-serif)}.t{left:34px;top:706px;font:500 17px/27px var(--taste-serif);color:var(--taste-ink)}</style>
+<div class="w"><div class="p"><canvas role="img" aria-label="Agave azul con quiote bermellón en un campo al anochecer"></canvas><h3>Noche<br>de agaves</h3><p class="d">Sábado 13 de noviembre, 19:30 h</p><p class="t">Cuerdas, brasas y destilados de la sierra.<br>Patio de la Cuesta, entrada libre</p></div></div>
+</template>
+<script>
+// Taller de estampa: tinta de grosor variable, planchas de color y veta de madera sobre <canvas>.
+const estampa = (() => {
+  const C = { deep: '#102030', night: '#1c3343', blue: '#4b6d77', teal: '#244c4d', ink: '#19241f', black: '#111b1a', moss: '#42564d', sage: '#607063', paper: '#ddcaa2', light: '#ede6c3', tan: '#bda87e', dusk: '#d99252', gold: '#e8bc78', red: '#c94c29', hot: '#da451d', redDeep: '#9d2e13', redInk: '#5a2013', pink: '#d8967c', coal: '#2e2323', soot: '#463432' }
+  const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+  const T = new Float32Array(65536); { const r = mulberry(77); for (let i = 0; i < 65536; i++) T[i] = r() }
+  const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); let u = x - xi, v = y - yi; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = (yi & 255) << 8, b = ((yi + 1) & 255) << 8, p = xi & 255, q = (xi + 1) & 255; return (T[a + p] * (1 - u) + T[a + q] * u) * (1 - v) + (T[b + p] * (1 - u) + T[b + q] * u) * v }
+  const spline = (p, closed, n = 10) => {
+    if (p.length < 3) { const o = []; for (let i = 0; i <= n; i++) o.push([p[0][0] + (p[1][0] - p[0][0]) * i / n, p[0][1] + (p[1][1] - p[0][1]) * i / n]); return o }
+    const o = [], L = p.length, at = (i) => closed ? p[(i + L) % L] : p[Math.max(0, Math.min(L - 1, i))]
+    for (let i = 0; i < (closed ? L : L - 1); i++) { const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2)
+      for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3))) } }
+    if (!closed) o.push(p[L - 1]); return o }
+  const tools = (g, seed) => {
+    const r = mulberry(seed), R = (a, b) => a + r() * (b - a)
+    const trace = (q, close = true) => { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath() }
+    const poly = (q, color) => { trace(q); g.fillStyle = color; g.fill() }
+    const shape = (p, color) => { const q = spline(p, true); poly(q, color); return q }
+    // Trazo de pincel: polígono con presión que cambia y puntas afiladas
+    const stroke = (q, w, color, { a = .15, b = .15, min = .12, press = .35 } = {}) => {
+      const L = q.length, s = R(0, 90), up = [], dn = []
+      for (let i = 0; i < L; i++) { const p = q[Math.max(0, i - 1)], n = q[Math.min(L - 1, i + 1)], dx = n[0] - p[0], dy = n[1] - p[1], d = Math.hypot(dx, dy) || 1, t = i / (L - 1)
+        const h = w / 2 * Math.max(min, Math.min(1, a ? t / a : 1, b ? (1 - t) / b : 1)) * (1 - press + 2 * press * noise(s + i * .13, 3)), j = (noise(s + i * .22, 9) - .5) * .8
+        up.push([q[i][0] - dy / d * (h + j * .3), q[i][1] + dx / d * (h + j * .3)]); dn.push([q[i][0] + dy / d * (h - j * .3), q[i][1] - dx / d * (h - j * .3)]) }
+      poly(up.concat(dn.reverse()), color) }
+    const line = (p, w, color = C.ink, o) => stroke(spline(p, false), w, color, o)
+    const edge = (q, w, color = C.ink) => { const n = q.length, k = Math.floor(R(0, n)); stroke([...q.slice(k), ...q.slice(0, k + 1)], w, color, { a: .03, b: .03, min: .5, press: .45 }) }
+    const clip = (q, fn) => { g.save(); trace(q); g.clip(); fn(); g.restore() }
+    const wash = (x0, y0, x1, y1, stops) => { const l = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => l.addColorStop(o, c)); return l }
+    // Pincel seco: cerdas paralelas que se cortan
+    const dry = (p, w, color, dens = .5, al = .7) => { const q = spline(p, false, 14); g.save(); g.fillStyle = color
+      for (let k = 0; k < w; k++) { const off = k - w / 2 + R(-.4, .4), s = R(0, 200); g.globalAlpha = al * R(.35, 1)
+        for (let i = 1; i < q.length; i++) { if (noise(s + i * .15, k * .7) > dens) continue; const dx = q[i][0] - q[i - 1][0], dy = q[i][1] - q[i - 1][1], d = Math.hypot(dx, dy) || 1; g.save(); g.translate(q[i - 1][0] - dy / d * off, q[i - 1][1] + dx / d * off); g.rotate(Math.atan2(dy, dx)); g.fillRect(0, 0, d + .6, R(.5, 1.3)); g.restore() } }
+      g.restore() }
+    // Peñasco o cerro: trazos peinados que bajan desde la cima
+    const peak = ({ x, top, w, base, f = (t) => .3 * t ** .5 + .7 * t ** 1.25, dark = C.black, mid = C.moss, lit = C.sage, n = 520, skew = 0, len = 1, blk = C.black }) => {
+      const h = base - top, s = R(0, 99), pt = (u, t) => [x + (u * w * f(t) + skew * w * t) + (noise(s + t * 9, u * 2 + 5) - .5) * Math.min(w, 95) * .13 * Math.min(1, t * 6) + (noise(s + t * 30, u * 3 + 9) - .5) * Math.min(w, 70) * .075 * Math.min(1, t * 9), top + h * t - Math.cos(u * 1.5) * h * .02]
+      const side = (u) => Array.from({ length: 41 }, (_, i) => pt(u, i / 40)), sil = [...side(-1), ...side(1).reverse()]
+      poly(sil, wash(0, top, 0, base, [[0, dark], [.45, dark], [1, mid]]))
+      clip(sil, () => { for (let i = 0; i < n; i++) { const u0 = R(-1.02, 1.02), t0 = r() ** 1.1 * .92, l = R(.07, .26) * len, d = R(-.16, .16), q = []
+        for (let k = 0; k <= 8; k++) q.push(pt(u0 + d * (k / 8) ** 2, Math.min(1, t0 + l * k / 8)))
+        const ridge = noise(s + u0 * 4.2, t0 * 2.2), c = ridge > .55 ? (r() < .75 ? lit : mid) : (r() < .8 ? blk : mid)
+        g.globalAlpha = c === lit ? .35 + t0 * .5 : .8; stroke(spline(q, false, 3), R(.7, 2.5), c, { a: .3, b: .6, min: .05 }) } g.globalAlpha = 1 })
+      stroke([...side(-1).reverse(), ...side(1).slice(1)], blk === C.black ? 2 : 1.4, C.black, { a: .2, b: .2 }); return pt }
+    // Nube en bandas: la unión de barras redondas, con un solo contorno
+    const bars = (list, color = C.tan, ink = C.redInk, lw = .9) => { const run = (e) => { g.beginPath(); list.forEach(([x, y, w, h]) => { g.roundRect(x - e, y - e, w + 2 * e, h + 2 * e, h / 2 + e) }); g.fill() }
+      g.fillStyle = ink; run(lw); g.fillStyle = color; run(0)
+      g.strokeStyle = ink; g.lineWidth = .7; g.globalAlpha = .6; list.forEach(([x, y, w, h]) => { if (w < 60) return; const s = r() < .5 ? 1 : -1, ex = s > 0 ? x + w - h * .9 : x + h * .9; g.beginPath(); g.moveTo(ex - s * R(18, 46), y + h - 1); g.lineTo(ex, y + h - 1); g.arc(ex, y + h / 2, h * .32, Math.PI / 2, -Math.PI / 2, s > 0); g.stroke() }); g.globalAlpha = 1 }
+    // Bruma: bordes festoneados de papel
+    const mist = (p, size, color = C.light, shade = '#8a7a5c') => { const q = spline(p, false, 24), puffs = []; let gone = 1e9
+      q.forEach((c, i) => { if (i) gone += Math.hypot(c[0] - q[i - 1][0], c[1] - q[i - 1][1]); if (gone < size * .5) return; gone = 0; const k = Math.sin(Math.PI * Math.min(.95, Math.max(.05, i / (q.length - 1)))), s = size * (.3 + .7 * k) * R(.5, 1.05), x = c[0], y = c[1] - s * .3 + R(-3, 3)
+        puffs.push([x, y, s]); for (let j = 0; j < 7; j++) { const a = R(-3.3, .2); puffs.push([x + Math.cos(a) * s * .86, y + Math.sin(a) * s * .82, s * R(.16, .36)]) } puffs.push([x, y + s * .5, s * .8]) })
+      g.save(); trace([[-99, -99], ...q.map(([x, y], i) => [x, y + size * (.34 + .16 * Math.sin(i * .11))]).flatMap((v, i, a) => i ? [v] : [[-99, v[1]], v]), [2e3, q[q.length - 1][1]], [2e3, -99]]); g.clip()
+      const run = (o) => { g.beginPath(); puffs.forEach(([x, y, s]) => { g.moveTo(x + s + o, y); g.arc(x, y, s + o, 0, 7) }); g.fill() }, ys = puffs.map((v) => v[1])
+      g.fillStyle = shade; run(.7); g.fillStyle = wash(0, Math.min(...ys) - size * .3, 0, Math.max(...ys) + size, [[0, color], [.55, color], [1, C.paper]]); run(0)
+      puffs.forEach(([x, y, s]) => { for (let j = 0; j < (s > size * .3 ? 3 : 1); j++) { const a = R(-3, -.7), l = R(.7, 1.5), k = s * R(.62, .95); g.globalAlpha = R(.3, .75); stroke(Array.from({ length: 9 }, (_, i) => [x + Math.cos(a + i / 8 * l) * k, y + Math.sin(a + i / 8 * l) * k]), R(.7, 1.3), shade, { a: .4, b: .5 }) } }); g.restore() }
+    const pine = (x, y, s, lean = .3) => { const tr = [[x, y], [x + s * .06, y - s * .3], [x + s * lean * .3, y - s * .55], [x + s * lean, y - s * .95]]; const q = spline(tr, false, 12)
+      stroke(q, s * .085, C.black, { a: 0, b: 1, min: .15 }); dry(tr, s * .04, C.soot, .5, .9)
+      const pads = []
+      for (let i = 0; i < 9; i++) { const t = .34 + i * .08, b = q[Math.min(q.length - 1, Math.floor(t * q.length))], dir = i % 2 ? 1 : -1, l = s * (.52 - i * .045) * R(.8, 1.15); const e = [b[0] + dir * l, b[1] - s * R(-.02, .07)]
+        line([b, [b[0] + dir * l * .5, b[1] + s * .035], e], s * .026, C.black, { a: 0, b: .8 }); pads.push([e[0] - dir * l * .28, e[1], l * .62]) }
+      pads.push([q[q.length - 1][0], q[q.length - 1][1], s * .24])
+      pads.forEach(([px, py, w]) => { const blob = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; blob.push([px + Math.cos(a) * w * R(.82, 1.02), py - (Math.sin(a) > 0 ? Math.sin(a) * w * .3 : Math.sin(a) * w * .07)]) } shape(blob, '#1f3530')
+        for (let i = 0; i < w * 3.4; i++) { const a = R(-1, 1), bx = px + a * w * .92, by = py - (1 - a * a) * w * .27 * r(), an = -1.57 + a * .9 + R(-.4, .4), l = R(4, 8) * Math.min(1.2, s / 130 + .3); stroke([[bx, by], [bx + Math.cos(an) * l * .5, by + Math.sin(an) * l * .5], [bx + Math.cos(an) * l, by + Math.sin(an) * l]], R(.7, 1.3), r() < .3 ? '#56705f' : r() < .4 ? C.teal : C.black, { a: 0, b: .7 }) } }) }
+    const ripples = (x0, x1, y0, y1, n, color, al = .7, l = [10, 60], w = 1.6) => { for (let i = 0; i < n; i++) { const v = r(), y = y0 + (y1 - y0) * v, x = R(x0, x1), k = R(l[0], l[1]) * (.4 + v); g.globalAlpha = al * R(.4, 1); line([[x - k / 2, y], [x, y + R(-1, 1)], [x + k / 2, y]], w * (.5 + v), color, { a: .5, b: .5 }) } g.globalAlpha = 1 }
+    return { g, C, r, R, noise, spline, trace, poly, shape, stroke, line, edge, clip, wash, dry, peak, bars, mist, pine, ripples }
+  }
+  // Pasada final: veta de la plancha, grano y motas donde el papel asoma
+  const finish = (g, k, amt, fleck) => { const { width: w, height: h } = g.canvas, d = g.getImageData(0, 0, w, h), a = d.data, r = mulberry(5)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (!a[i + 3]) continue; const X = x / k, Y = y / k
+      const m = 1 + amt * ((noise(X * .012 + 40, Y * 1.05 + noise(X * .006, Y * .02) * 11) - .5) * 1.0 + (noise(X * .75, Y * .75) - .5) * .9 + (r() - .5) * .5)
+      let R = a[i] * m, G = a[i + 1] * m, B = a[i + 2] * m; const f = noise(X * .5 + 9, Y * 1.1)
+      if (f > .84 && R + G + B < 420) { const t = Math.min(.42, (f - .84) * 4.4) * fleck * noise(X * .03, Y * .03) * 1.5; R += (221 - R) * t; G += (202 - G) * t; B += (162 - B) * t }
+      a[i] = R; a[i + 1] = G; a[i + 2] = B } g.putImageData(d, 0, 0) }
+  return (root, seed, draw, { grain = .2, fleck = 1 } = {}) => { const c = root.querySelector('canvas'); let last = ''
+    const paint = () => { const w = c.clientWidth, h = c.clientHeight, k = Math.min(2, devicePixelRatio || 1), key = [w, h, k].join(); if (!w || key === last) return; last = key
+      c.width = w * k; c.height = h * k; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; draw(tools(g, seed), w, h); finish(g, k, grain, fleck) }
+    const o = new ResizeObserver(paint); o.observe(c); paint(); return () => o.disconnect() }
+})()
+taste.setup('signature', (root) => estampa(root, 41, (t, W, H) => {
+  const { g, C, R, r } = t, WL = 418
+  g.fillStyle = t.wash(0, 0, 0, WL, [[0, C.deep], [.2, C.night], [.52, C.blue], [.72, '#8e8a72'], [.86, C.dusk], [1, '#dfa668']]); g.fillRect(0, 0, W, WL)
+  // sol bajo el arco
+  const sun = Array.from({ length: 80 }, (_, i) => [470 + Math.cos(i / 80 * 6.283) * 82, 350 + Math.sin(i / 80 * 6.283) * 82]); t.poly(sun, C.gold)
+  t.clip(sun, () => { for (let i = 0; i < 90; i++) { g.globalAlpha = R(.05, .16); g.fillStyle = r() < .5 ? C.dusk : C.light; g.beginPath(); g.ellipse(R(385, 555), R(265, 430), R(4, 22), R(2, 8), R(0, 3), 0, 7); g.fill() } g.globalAlpha = 1 }); t.edge(sun, 1.4, C.redInk)
+  t.bars([[96, 74, 250, 9], [150, 82, 330, 10], [210, 91, 190, 9], [330, 90, 210, 8], [60, 64, 120, 8]])
+  t.bars([[610, 44, 230, 9], [560, 52, 180, 10], [690, 53, 260, 9], [650, 62, 130, 8]])
+  t.bars([[395, 318, 118, 7], [455, 325, 130, 7], [420, 332, 80, 6]], '#b98a58')
+  // sierras lejanas
+  const far = (x, top, w, dark, mid, lit) => t.peak({ x, top, w, base: WL + 6, n: 240, dark, mid, lit, blk: C.night, len: 1.2 })
+  far(340, 330, 130, '#4c6c78', '#8c9488', '#b9b393'); far(596, 322, 150, '#4c6c78', '#8c9488', '#b9b393'); far(452, 378, 130, '#3f5c69', '#6f8486', '#8fa09a'); far(250, 372, 120, '#2c4754', '#4b6d77', '#6d8688'); far(690, 366, 130, '#2c4754', '#4b6d77', '#6d8688')
+  // agua
+  g.fillStyle = t.wash(0, WL, 0, H, [[0, '#cf9a62'], [.22, '#8b8468'], [.55, C.blue], [1, C.night]]); g.fillRect(0, WL, W, H - WL)
+  t.line([[0, WL], [W, WL]], 1.4, C.ink)
+  t.ripples(180, 760, WL + 5, H, 330, C.night, .75, [16, 90], 1.7); t.ripples(180, 760, WL + 5, H, 110, C.blue, .8, [20, 90], 2)
+  for (let i = 0; i < 95; i++) { const v = (i / 95) ** 1.1, y = WL + 4 + v * 146, k = 70 * (1 - v * .55) * R(.4, 1), x = 470 + R(-14, 14); g.globalAlpha = .95 - v * .35; t.line([[x - k, y], [x, y + R(-1, 1)], [x + k, y]], 2.4, i % 4 ? C.gold : C.dusk, { a: .4, b: .4 }) } g.globalAlpha = 1
+  // puente
+  const A = [196, 312], B = [716, 318], deck = (u) => [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u - 100 * 4 * u * (1 - u)]
+  const band = (o, th, dx = 0, u0 = 0, u1 = 1) => { const a = [], b = []; for (let i = 0; i <= 50; i++) { const u = u0 + (u1 - u0) * i / 50, [x, y] = deck(u); a.push([x + dx, y + o]); b.push([x + dx, y + o + th]) } return a.concat(b.reverse()) }
+  const beam = (q, col, w = 1.6) => { t.poly(q, col); t.edge(q, w) }
+  const post = (u, h, w, dx, dy, col, cap) => { const [x, y] = deck(u), X = x + dx, Y = y + dy, q = [[X - w / 2, Y - h], [X + w / 2, Y - h], [X + w / 2, Y + 2], [X - w / 2, Y + 2]]; t.poly(q, col); g.fillStyle = C.redDeep; g.fillRect(X + w * .12, Y - h, w * .38, h); t.edge(q, 1.3); if (cap) { const c = t.spline([[X - w * .75, Y - h + 1], [X - w * .55, Y - h - 5], [X, Y - h - 11], [X + w * .55, Y - h - 5], [X + w * .75, Y - h + 1]], false, 4); t.poly(c, C.ink) } }
+  // caballetes
+  for (const u of [.24, .76]) { const [x, y] = deck(u); for (const s of [-1, 1]) { const q = [[x + s * 15 - 6, y + 14], [x + s * 15 + 6, y + 14], [x + s * 21 + 7, 446], [x + s * 21 - 7, 446]]; t.poly(q, C.red); t.clip(q, () => { g.fillStyle = C.redDeep; g.fillRect(x + s * 18 + 1.5, y, 14, 240); for (let i = 0; i < 9; i++) t.line([[x + s * 17 + R(-6, 5), R(y, 330)], [x + s * 19 + R(-5, 5), R(350, 440)]], 1, C.redInk, { a: .3, b: .3 }); g.fillStyle = C.soot; g.fillRect(x + s * 21 - 12, 428, 26, 20) }); t.edge(q, 1.8) }
+    for (const yy of [y + 62, y + 122]) beam([[x - 34, yy], [x + 34, yy], [x + 34, yy + 9], [x - 34, yy + 9]], C.redDeep, 1.5) }
+  // barandal de atrás, tablero, canto
+  for (let i = 0; i <= 14; i++) post(i / 14, 30, 5, 9, -12, C.redDeep); beam(band(-41, 4, 9), C.redDeep, 1.1); beam(band(-28, 3, 9), C.redDeep, 1)
+  t.poly(band(-13, 14), C.soot); for (let i = 1; i < 88; i++) { const [x, y] = deck(i / 88); t.line([[x, y], [x + 7, y - 12]], .9, C.black) }
+  // caminante
+  { const [x0, y0] = deck(.4), x = 0, Y = 0; g.save(); g.translate(x0, y0 - 4); g.scale(1.5, 1.5); t.shape([[x - 7, Y - 31], [x + 5, Y - 32], [x + 10, Y - 12], [x + 11, Y], [x - 9, Y], [x - 10, Y - 14]], C.night); t.line([[x - 7, Y - 31], [x - 10, Y - 14], [x - 9, Y]], 1.5); t.line([[x + 5, Y - 32], [x + 10, Y - 12], [x + 11, Y]], 1.5); t.line([[x + 1, Y - 29], [x - 2, Y - 14], [x + 1, Y]], 1.1); t.poly([[x - 9, Y - 19], [x + 9, Y - 19], [x + 9, Y - 14], [x - 10, Y - 14]], C.light)
+    const um = [[x - 31, Y - 38], [x - 20, Y - 51], [x, Y - 59], [x + 20, Y - 52], [x + 31, Y - 38], [x + 15, Y - 35], [x, Y - 34], [x - 15, Y - 35]], q = t.shape(um, C.light); for (let i = -4; i <= 4; i++) t.line([[x, Y - 59], [x + i * 3.6, Y - 50], [x + i * 7, Y - 36]], .8, C.soot); t.edge(q, 1.4); g.restore() }
+  const front = band(0, 17); t.poly(front, C.red); t.clip(front, () => { for (let i = 0; i < 90; i++) { const u = R(0, .93), a = deck(u), b = deck(u + R(.02, .07)), o = R(2, 15); t.line([[a[0], a[1] + o], [b[0], b[1] + o]], R(.6, 1.3), r() < .6 ? C.redDeep : C.hot, { a: .4, b: .4 }) } }); t.edge(front, 2.2)
+  beam(band(17, 8), C.redInk, 1.5)
+  beam(band(-19, 4), C.red, 1.3); for (let i = 0; i <= 14; i++) post(i / 14, 38, 8, 0, 0, C.red, true); beam(band(-34, 6), C.red, 1.5)
+  // reflejo del puente
+  for (const u of [.24, .76]) for (let i = 0; i < 60; i++) { const v = i / 60, y = 446 + v * 100, s = i % 2 ? 1 : -1, x = deck(u)[0] + s * 21 + R(-4, 4) * (1 + v * 3), k = R(6, 17); g.globalAlpha = .9 - v * .6; t.line([[x - k, y], [x, y + 1], [x + k, y]], 2.3, r() < .6 ? C.redDeep : C.red, { a: .4, b: .4 }) } g.globalAlpha = 1
+  // peñascos
+  const col = (x) => x ** .42
+  t.peak({ x: 262, top: 336, w: 56, base: 470, f: col, n: 170, dark: '#1f3338' })
+  t.peak({ x: 28, top: 118, w: 128, base: 520, f: col, n: 620 }); t.peak({ x: 142, top: 226, w: 108, base: 520, f: col, n: 560 }); t.peak({ x: 206, top: 312, w: 62, base: 500, f: col, n: 260 })
+  t.peak({ x: 662, top: 346, w: 50, base: 470, f: col, n: 160, dark: '#1f3338' })
+  t.peak({ x: 882, top: 170, w: 112, base: 520, f: col, n: 560 })
+  // cascada
+  t.peak({ x: 806, top: 236, w: 74, base: 520, f: col, n: 380 })
+  { const L = t.spline([[800, 240], [797, 256], [801, 340], [794, 410], [788, 496]], false, 10), Q = t.spline([[815, 239], [823, 254], [827, 340], [836, 410], [848, 496]], false, 10), q = L.concat([...Q].reverse()); t.poly(q, C.light); t.clip(q, () => { for (let i = 0; i < 84; i++) { const k = R(0, 1), a = Math.floor(R(0, 32)), b = Math.min(40, a + Math.floor(R(8, 20))), p = []; for (let j = a; j <= b; j++) p.push([L[j][0] + (Q[j][0] - L[j][0]) * k, L[j][1]]); t.stroke(p, R(.8, 2.6), r() < .5 ? C.blue : r() < .5 ? C.sage : C.night, { a: .3, b: .6 }) } }); t.stroke(L, 1.6, C.black); t.stroke(Q, 1.6, C.black) }
+  t.peak({ x: 742, top: 304, w: 70, base: 500, f: col, n: 300 }); t.peak({ x: 890, top: 330, w: 58, base: 520, f: col, n: 260 })
+  t.pine(96, 236, 190, .42); t.pine(18, 134, 100, -.1); t.pine(872, 182, 128, -.4);
+  // bruma al pie
+  t.mist([[-30, 520], [60, 496], [150, 506], [232, 490], [300, 502]], 25); t.mist([[-30, 562], [90, 540], [200, 552], [262, 536]], 32)
+  t.mist([[640, 500], [720, 488], [800, 500], [880, 486], [940, 500]], 24); t.mist([[700, 560], [800, 530], [880, 542], [940, 530]], 32)
+  // barca
+  { const x = 548, y = 512; t.ripples(x - 60, x + 70, y + 10, y + 30, 26, C.deep, .9, [30, 90], 2.4); const q = t.spline([[x - 60, y - 11], [x - 30, y + 3], [x + 20, y + 4], [x + 66, y - 17], [x + 50, y + 9], [x + 10, y + 14], [x - 36, y + 12]], true, 6); t.poly(q, C.soot); t.edge(q, 2, C.black); t.line([[x - 48, y - 1], [x, y + 7], [x + 52, y - 5]], 1.2, C.tan)
+    const aw = t.spline([[x - 30, y + 2], [x - 26, y - 16], [x - 6, y - 23], [x + 14, y - 16], [x + 18, y + 2]], false, 6); t.poly(aw, C.tan); t.clip(aw, () => { for (let i = 0; i < 22; i++) t.line([[x - 30 + i * 2.4, y + 3], [x - 24 + i * 2, y - 22]], .8, C.soot) }); t.stroke(aw, 1.7, C.ink)
+    t.line([[x + 38, y - 4], [x + 37, y - 22]], 8, '#3b5566', { a: .1, b: .2, min: .6 }); t.poly([[x + 25, y - 22], [x + 37, y - 33], [x + 49, y - 22]], C.light); t.line([[x + 25, y - 22], [x + 37, y - 33], [x + 49, y - 22], [x + 25, y - 22]], 1.2); t.line([[x + 44, y - 26], [x + 60, y + 4], [x + 74, y + 28]], 1.8) }
+}))
+taste.setup('gradation', (root) => estampa(root, 12, (t, W, H) => {
+  const { g, C } = t, pw = 196, gap = 20
+  const sets = [[[0, C.deep], [.22, C.night], [.55, '#4c5e68'], [.76, '#867b66'], [1, C.dusk]], [[0, '#35566a'], [.3, C.blue], [.75, '#7d9490'], [1, '#d3c7a4']], [[0, C.teal], [.4, '#52655b'], [.7, '#8f9478'], [1, C.light]]]
+  sets.forEach((s, i) => { const x = i * (pw + gap); g.fillStyle = t.wash(0, 0, 0, H, s); g.fillRect(x, 0, pw, H); g.save(); g.beginPath(); g.rect(x, 0, pw, H); g.clip()
+    if (i === 0) { t.bars([[x - 20, 96, 130, 9], [x + 24, 104, 150, 10], [x + 70, 113, 90, 8], [x - 30, 112, 80, 8]]); t.bars([[x + 96, 214, 130, 7], [x + 60, 220, 110, 7]], '#c99a63') }
+    if (i === 1) { t.mist([[x + 30, 262], [x + 60, 250], [x + 110, 232], [x + 150, 214], [x + 220, 196]], 24); t.bars([[x + 40, 62, 200, 9], [x + 84, 70, 160, 9]], C.paper) }
+    if (i === 2) { const q = Array.from({ length: 70 }, (_, k) => [x + 98 + Math.cos(k / 70 * 6.283) * 46, 118 + Math.sin(k / 70 * 6.283) * 46]); t.poly(q, C.paper); t.edge(q, 1.4, C.redInk); t.bars([[x + 30, 128, 110, 8], [x + 62, 136, 120, 8], [x + 96, 144, 60, 7]], C.tan) }
+    g.restore(); t.edge([[x + 1, 1], [x + pw - 1, 1], [x + pw - 1, H - 1], [x + 1, H - 1], [x + 1, 1]].flatMap((p, k, a) => k < 4 ? Array.from({ length: 30 }, (_, j) => [p[0] + (a[k + 1][0] - p[0]) * j / 30, p[1] + (a[k + 1][1] - p[1]) * j / 30]) : []), 1.8) })
+}, { grain: .26 }))
+taste.setup('keyline', (root) => estampa(root, 9, (t, W, H) => {
+  const { g, C, R, r } = t
+  g.fillStyle = t.wash(0, 0, 0, H, [[0, '#3d5f6c'], [.5, C.blue], [1, '#5d7f84']]); g.fillRect(0, 0, W, H)
+  // corriente
+  for (let i = 0; i < 15; i++) { const y = 18 + i * 27; g.globalAlpha = .55; t.line([[-10, y + R(-6, 6)], [W * .25, y + 13], [W * .5, y - 9], [W * .75, y + 11], [W + 10, y - 4]], 2, i % 3 ? '#86a09c' : C.night, { a: .1, b: .1 }) } g.globalAlpha = 1
+  const S = t.spline([[96, 238], [170, 176], [262, 166], [348, 206], [420, 232], [474, 206]], false, 24), N = S.length - 1
+  const at = (u) => S[Math.max(0, Math.min(N, Math.round(u * N)))], nor = (u) => { const a = at(u - .02), b = at(u + .02), d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d] }
+  const half = (u) => u < .22 ? 48 * Math.sin((.1 + u / .22 * .9) * 1.57) ** .8 : 48 * (1 - ((u - .22) / .78) ** 1.35 * .8), P = (u, v) => { const [x, y] = at(u), n = nor(u), h = half(u); return [x + n[0] * h * v, y + n[1] * h * v] }
+  const fin = (pts, rays, col = C.light) => { const q = t.shape(pts, col); t.clip(q, () => { rays() }); t.edge(q, 2.2); return q }
+  const fan = (o, a0, a1, l, n, c = C.ink) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / (n - 1); t.line([o, [o[0] + Math.cos(a - .06) * l * .5, o[1] + Math.sin(a - .06) * l * .5], [o[0] + Math.cos(a) * l, o[1] + Math.sin(a) * l]], 1.1, c, { a: .1, b: .5 }) } }
+  const tail = at(1), blush = (x, y, w) => { const l = g.createRadialGradient(x, y, 2, x, y, w); l.addColorStop(0, '#c94c29dd'); l.addColorStop(1, '#c94c2900'); g.fillStyle = l; g.fillRect(0, 0, W, H) }
+  // cola, aletas de atrás, cuerpo
+  fin([[tail[0] - 14, tail[1] - 3], [tail[0] + 20, tail[1] - 40], [tail[0] + 58, tail[1] - 92], [tail[0] + 66, tail[1] - 56], [tail[0] + 52, tail[1] - 20], [tail[0] + 80, tail[1] + 14], [tail[0] + 76, tail[1] + 42], [tail[0] + 34, tail[1] + 26], [tail[0] - 8, tail[1] + 13]], () => { blush(tail[0] + 5, tail[1], 60); fan([tail[0] - 14, tail[1] + 4], -1.15, .62, 130, 17) })
+  { const a = P(.3, -.9), b = P(.62, -.9); fin([a, [a[0] + 4, a[1] - 34], [a[0] + 40, a[1] - 44], [b[0] - 26, b[1] - 26], [b[0] + 14, b[1] - 8], b], () => { blush(a[0] + 30, a[1], 46); for (let i = 0; i < 12; i++) { const u = .3 + i * .028, p = P(u, -.8); t.line([p, [p[0] + 8, p[1] - 26], [p[0] + 24, p[1] - 52]], 1.1, C.ink, { a: .1, b: .5 }) } }) }
+  { const a = P(.62, .9); fin([a, [a[0] + 2, a[1] + 26], [a[0] + 26, a[1] + 42], [a[0] + 34, a[1] + 22], [a[0] + 24, a[1] + 6]], () => { blush(a[0] + 6, a[1], 30); fan([a[0] + 6, a[1] - 4], .5, 1.7, 60, 9) }) }
+  const body = []; for (let i = 0; i <= 60; i++) body.push(P(i / 60, -1)); for (let i = 60; i >= 0; i--) body.push(P(i / 60, 1)); t.poly(body, C.light)
+  t.clip(body, () => {
+    for (let i = 0; i < 260; i++) { const u = R(.02, 1), p = P(u, R(.45, 1.05)); g.globalAlpha = .13; g.fillStyle = C.tan; g.beginPath(); g.arc(p[0], p[1], R(4, 10), 0, 7); g.fill() } g.globalAlpha = 1
+    const patch = (l, c) => t.shape(l.map(([u, v]) => P(u, v)), c)
+    patch([[.03, -.9], [.1, -1.3], [.2, -1.2], [.21, -.5], [.17, -.05], [.09, -.1], [.05, -.4]], C.red); patch([[.32, -1.2], [.44, -1.3], [.56, -1.2], [.58, -.3], [.52, .3], [.44, .1], [.4, .42], [.33, .1], [.31, -.5]], C.red); patch([[.72, -1.3], [.86, -1.3], [.87, 0], [.8, .5], [.74, 0]], C.red)
+    const sc = 21; for (let i = 0; i < 30; i++) for (let j = -3; j <= 3; j++) { const u = .27 + i * .0252, v = (j + (i % 2 ? .5 : 0)) / 3.1, p = P(u, v), n = nor(u), a = Math.atan2(n[1], n[0]) - 1.57, s = half(u) / 48 * sc * .5 + 2; if (Math.abs(v) > 1.05) continue; g.globalAlpha = .85; t.stroke(Array.from({ length: 9 }, (_, k) => { const b = a - 1.35 + k * .3375; return [p[0] + Math.cos(b) * s, p[1] + Math.sin(b) * s] }), 1.15, C.ink, { a: .4, b: .4 }) } g.globalAlpha = 1 })
+  t.edge(body, 3)
+  // agalla, ojo, boca, bigotes
+  t.line([P(.235, -.88), P(.262, -.3), P(.262, .3), P(.225, .9)], 2.6); t.line([P(.2, -.3), P(.215, .1), P(.19, .55)], 1.2)
+  const e = P(.115, -.22); g.fillStyle = C.gold; g.beginPath(); g.arc(e[0], e[1], 8, 0, 7); g.fill(); t.edge(Array.from({ length: 24 }, (_, i) => [e[0] + Math.cos(i / 24 * 6.283) * 8, e[1] + Math.sin(i / 24 * 6.283) * 8]), 1.8); g.fillStyle = C.black; g.beginPath(); g.arc(e[0] - 1, e[1], 4, 0, 7); g.fill()
+  const m = P(0, .25); t.line([[m[0] - 3, m[1] - 2], [m[0] + 10, m[1] + 3], P(.07, .6)], 2); t.line([P(.03, .7), [m[0] - 12, m[1] + 24], [m[0] - 32, m[1] + 22]], 1.8, C.ink, { a: 0, b: .9 }); t.line([P(.06, .85), [m[0] + 8, m[1] + 38], [m[0] - 6, m[1] + 52]], 1.8, C.ink, { a: 0, b: .9 })
+  { const a = P(.27, .62); fin([a, [a[0] + 10, a[1] + 34], [a[0] + 34, a[1] + 72], [a[0] + 62, a[1] + 74], [a[0] + 60, a[1] + 40], [a[0] + 34, a[1] + 10]], () => { blush(a[0] + 8, a[1] + 6, 40); fan([a[0], a[1] - 2], .45, 1.4, 110, 11) }) }
+  // ondas alrededor
+  for (const [x, y, k] of [[90, 320, 1], [470, 340, 1.2], [500, 60, .8], [70, 80, .7]]) for (let j = 0; j < 4; j++) { const l = (22 + j * 15) * k; t.stroke(Array.from({ length: 40 }, (_, i) => { const a = .5 + j * .5 + i / 40 * 4.6; return [x + Math.cos(a) * l * 1.6, y + Math.sin(a) * l * .55] }), 2, j % 2 ? C.light : C.night, { a: .4, b: .4 }) }
+  t.edge([[1, 1], [W - 1, 1], [W - 1, H - 1], [1, H - 1], [1, 1]].flatMap((p, k, a) => k < 4 ? Array.from({ length: 40 }, (_, j) => [p[0] + (a[k + 1][0] - p[0]) * j / 40, p[1] + (a[k + 1][1] - p[1]) * j / 40]) : []), 2)
+}))
+taste.setup('gouache', (root) => estampa(root, 23, (t, W, H) => {
+  const { g, C, R, r } = t; g.fillStyle = C.coal; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 16; i++) t.dry([[R(-40, W), R(0, H)], [R(0, W), R(0, H)]], R(24, 60), C.soot, .45, .35)
+  for (const [x0, y0, n] of [[20, 60, 30], [52, 26, 22], [W - 30, 40, 34], [W - 62, 78, 16], [W - 16, 300, 30], [W - 60, 372, 34], [24, 330, 30], [70, 396, 26], [W - 10, 170, 18]]) for (let i = 0; i < n; i++) { const x = x0 + R(-44, 44), y = y0 + R(-34, 34), a = R(-.9, .9) + (x0 < W / 2 ? .5 : 2.6), l = R(14, 30); g.globalAlpha = R(.6, 1); const p = [[x, y], [x + Math.cos(a) * l * .5, y + Math.sin(a) * l * .5 - 2], [x + Math.cos(a) * l, y + Math.sin(a) * l]]; t.line(p, R(6, 13), ['#33351f', '#4a4f2c', '#5d6032', '#716245'][Math.floor(r() * 4)], { a: .4, b: .5, press: .6 }); if (r() < .4) t.dry(p, 5, '#a39a5c', .45, .7) } g.globalAlpha = 1
+  const cx = W / 2 - 4, cy = H / 2 - 4, N = 26, rot = -.32, E = (a, k) => { const x = Math.cos(a) * 186 * k, y = Math.sin(a) * 164 * k; return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)] }, rim = (i) => 1 + (i % 2 ? .012 : -.012)
+  g.save(); g.translate(8, 14); g.globalAlpha = .6; t.poly(Array.from({ length: 90 }, (_, i) => E(i / 90 * 6.283, 1.01)), '#171112'); g.restore()
+  const cols = ['#ba4d41', '#c5614e', '#b94744', '#c4533a', '#ae4545']
+  for (let i = 0; i < N; i++) { const a = i / N * 6.283, b = (i + 1) / N * 6.283, m = (a + b) / 2, seg = [E(0, 0), E(a, rim(0)), E(a + .05, .995), E(m, .965), E(b - .05, .995), E(b, rim(0))], lit = Math.cos(m + 2.2); t.poly(seg, lit > .45 ? cols[r() < .6 ? 1 : 3] : lit > -.4 ? cols[r() < .6 ? 0 : 3] : cols[r() < .6 ? 4 : 2])
+    t.clip(seg, () => { if (lit > .1) t.dry([E(m, .25), E(m, 1)], 36, r() < .5 ? '#e08a5c' : '#d9784f', .3 + lit * .25, .7); else t.dry([E(m, .2), E(m, 1)], 36, '#86343a', .42 - lit * .2, .65)
+      // franja de papel
+      t.poly([E(a - .02, .66), E(m, .655), E(b + .02, .66), E(b + .02, .8), E(m, .805), E(a - .02, .8)], lit > .1 ? '#e8cdaf' : '#cfa98c'); t.dry([E(a, .73), E(b, .73)], 24, '#d99f6e', .4, .7) }) }
+  for (let i = 0; i < N; i++) { const a = i / N * 6.283; t.line([E(a, .1), E(a + R(-.012, .025), .4), E(a + R(-.015, .02), .7), E(a, 1.02)], R(1.8, 3), '#5c2323', { a: .1, b: .05, min: .5 }) }
+  for (const k of [.66, .8]) t.dry(Array.from({ length: 41 }, (_, i) => E(i / 40 * 6.283, k)), 3, '#7a2f2b', .7, .9)
+  // luz seca en el borde
+  t.dry(Array.from({ length: 16 }, (_, i) => E(3.0 + i * .11, .92)), 17, '#efc9a4', .4, .9); t.dry(Array.from({ length: 10 }, (_, i) => E(3.3 + i * .1, .48)), 26, '#e59a63', .4, .8); t.dry(Array.from({ length: 14 }, (_, i) => E(.2 + i * .1, .93)), 8, '#7c3238', .5, .8)
+  t.poly(Array.from({ length: 40 }, (_, i) => E(i / 40 * 6.283, .13 + .006 * (i % 2))), C.coal); t.poly(Array.from({ length: 30 }, (_, i) => E(i / 30 * 6.283, .07)), '#d99f6e'); t.dry([E(3.4, .11), E(4.2, .11), E(5, .11)], 4, '#e8cdaf', .5, .8)
+  for (let i = 0; i < 26; i++) { g.globalAlpha = R(.4, .9); g.fillStyle = '#e8cdaf'; g.beginPath(); g.arc(R(0, W), r() < .5 ? R(0, 46) : R(H - 46, H), R(.8, 2.4), 0, 7); g.fill() } g.globalAlpha = 1
+}, { grain: .22, fleck: .7 }))
+taste.setup('combed-rock', (root) => estampa(root, 31, (t, W, H) => {
+  const { g, C } = t; g.fillStyle = t.wash(0, 0, 0, H, [[0, '#4b6b62'], [.55, C.sage], [1, '#8f9478']]); g.fillRect(0, 0, W, H)
+  t.bars([[330, 34, 330, 10], [390, 43, 300, 10], [300, 52, 180, 9]], C.paper)
+  t.peak({ x: 540, top: 128, w: 130, base: 300, n: 380, blk: C.night, dark: '#3a5355', mid: '#7a8d82' }); t.peak({ x: 96, top: 148, w: 150, base: 300, n: 380, blk: C.night, dark: '#3a5355', mid: '#7a8d82' })
+  t.mist([[-40, 262], [90, 246], [220, 214], [330, 230], [440, 212], [560, 240], [660, 236]], 30)
+  t.peak({ x: 318, top: 52, w: 236, base: 290, n: 1500, len: .8 }); t.peak({ x: 150, top: 206, w: 128, base: 306, n: 420 }); t.peak({ x: 478, top: 214, w: 116, base: 306, n: 420 })
+  t.mist([[-20, 292], [60, 300], [170, 286], [280, 304], [380, 288], [500, 300], [660, 280]], 26); t.mist([[-60, 322], [160, 318], [330, 326], [480, 314], [680, 320]], 34)
+}))
+taste.setup('lettering', (root) => { let off = () => {}, dead = false
+  Promise.all([document.fonts.load('84px "Yuji Boku"', '春夏秋冬'), document.fonts.load('30px "Yuji Boku"', 'Las cuatro estaciones')]).catch(() => {}).then(() => { if (dead) return
+    off = estampa(root, 6, (t, W, H) => { const { g, C, R } = t; g.fillStyle = t.wash(0, 0, 0, H, [[0, C.blue], [1, '#5d7f84']]); g.fillRect(0, 0, W, H)
+      const F = 'px "Yuji Boku", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+      // tira de papel
+      const s = [[214, 24], [340, 20], [343, 402], [212, 406]]; g.fillStyle = 'rgba(16,32,48,.45)'; t.poly(s.map(([x, y]) => [x + 5, y + 5]), '#3a5a66'); t.poly(s, C.light); t.edge(s.flatMap((p, k) => Array.from({ length: 30 }, (_, j) => { const n = s[(k + 1) % 4]; return [p[0] + (n[0] - p[0]) * j / 30, p[1] + (n[1] - p[1]) * j / 30] })), 1.8)
+      g.fillStyle = C.black; g.font = 84 + F; [...'春夏秋冬'].forEach((c, i) => { g.save(); g.translate(278 + [0, -2, 2, 0][i], 72 + i * 92); g.rotate([-.015, .01, -.01, .015][i]); g.fillText(c, 0, 0); g.restore() })
+      // versos en español, escritos hacia abajo
+      g.font = 30 + F; ['Las cuatro', 'estaciones'].forEach((l, i) => { g.save(); g.translate(152 - i * 48, 34); g.rotate(Math.PI / 2); g.textAlign = 'left'; g.fillText(l, 0, 0); g.restore() })
+      // sello tallado
+      const q = t.spline([[70, 314], [110, 311], [150, 315], [153, 352], [150, 392], [110, 395], [70, 391], [67, 352]], true, 10); t.poly(q, C.red); g.save(); g.fillStyle = g.strokeStyle = C.light; g.lineWidth = 2.6; g.strokeRect(76, 320, 68, 66); g.textAlign = 'center'; g.font = 54 + F; g.fillText('秋', 110, 353); g.restore(); t.clip(q, () => { for (let i = 0; i < 70; i++) { g.globalAlpha = .75; g.fillStyle = C.light; g.beginPath(); g.arc(R(66, 154), R(310, 396), R(.3, 1.3), 0, 7); g.fill() } g.globalAlpha = 1 }) }) })
+  return () => { dead = true; off() } })
+taste.setup('application', (root) => estampa(root, 58, (t, W, H) => {
+  const { g, C, R, r } = t, HZ = 420, FL = 640
+  g.fillStyle = t.wash(0, 0, 0, HZ, [[0, C.deep], [.25, C.night], [.62, C.blue], [.8, '#8e8a72'], [.93, C.dusk], [1, '#dfa668']]); g.fillRect(0, 0, W, HZ)
+  t.bars([[300, 214, 300, 9], [250, 222, 200, 10], [390, 223, 200, 9], [350, 232, 110, 8]]); t.bars([[-30, 268, 170, 8], [20, 276, 180, 9], [-20, 285, 120, 8]], C.tan)
+  // mesas
+  const mesa = (p, a, b, n) => { const q = [...p, [W + 20, HZ + 20], [-20, HZ + 20]]; t.poly(q, t.wash(0, 340, 0, HZ + 10, [[0, a], [1, b]])); t.clip(q, () => { for (let i = 0; i < n; i++) { const x = R(-10, W), y = R(345, HZ), l = R(8, 28); g.globalAlpha = .6; t.line([[x, y], [x + R(-2, 2), y + l * .5], [x + R(-4, 4), y + l]], R(.7, 2), r() < .6 ? C.night : a, { a: .3, b: .5 }) } g.globalAlpha = 1 }); t.stroke(p.flatMap((v, i, z) => i < z.length - 1 ? Array.from({ length: 8 }, (_, j) => [v[0] + (z[i + 1][0] - v[0]) * j / 8, v[1] + (z[i + 1][1] - v[1]) * j / 8]) : [v]), 1.8, C.ink) }
+  mesa([[-20, 392], [30, 384], [48, 352], [150, 348], [172, 380], [250, 396], [330, 392], [360, 362], [384, 358], [404, 336], [520, 334], [560, 344]], '#54737d', '#8c9488', 300)
+  mesa([[-20, 410], [90, 398], [200, 410], [320, 404], [430, 394], [560, 408]], C.night, '#3f5c66', 160)
+  // campo
+  g.fillStyle = t.wash(0, HZ, 0, FL, [[0, '#b98a58'], [.25, '#6f7460'], [1, '#244543']]); g.fillRect(0, HZ, W, FL - HZ); t.line([[0, HZ], [W, HZ]], 1.4, C.ink)
+  const mini = (x, y, s, c) => { for (let i = 0; i < 9; i++) { const a = -2.95 + i * .345, l = s * R(.85, 1.1); t.line([[x, y], [x + Math.cos(a) * l * .6, y + Math.sin(a) * l * .55], [x + Math.cos(a) * l, y + Math.sin(a) * l * .8]], s * .2, i % 2 ? c : C.black, { a: .3, b: .7, min: .1 }) } }
+  for (let k = 0; k < 8; k++) { const v = (k + .4) / 8, y = HZ + 8 + (v ** 1.7) * 200, s = 7 + v * v * 46, sp = s * 2.3; for (let x = (k % 2) * sp / 2 - sp * .3; x < W + sp; x += sp) { g.globalAlpha = .5; t.line([[x - s, y + 2], [x, y + 3], [x + s, y + 2]], s * .22, C.black); g.globalAlpha = 1; mini(x + R(-2, 2), y, s, v < .4 ? '#5f8080' : '#3f6468') } }
+  // quiote
+  const qx = (y) => 352 + (560 - y) * .035, stalk = [[qx(560), 560], [qx(430), 430], [qx(320), 320], [qx(212), 212]]
+  t.line(stalk, 17, C.black, { a: 0, b: .5, min: .35, press: .1 }); t.line(stalk, 12.5, C.redDeep, { a: 0, b: .5, min: .3, press: .1 }); t.dry(stalk.map(([x, y]) => [x - 2, y]), 5, C.red, .65, .9)
+  for (let y = 520; y > 330; y -= 26) t.line([[qx(y) - 5, y], [qx(y), y - 5], [qx(y) + 6, y - 9]], 1.6)
+  for (let i = 0; i < 14; i++) { const y = 362 - i * 11.6, s = i % 2 ? 1 : -1, l = i > 12 ? 5 : (90 - i * 5.8) * R(.9, 1.08), e = [qx(y) + s * l, y - 18 - i]; t.line([[qx(y), y], [qx(y) + s * l * .55, y - 4], e], 3.6, C.black, { a: 0, b: .7 })
+    const w = Math.max(11, l * .44), cl = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283; cl.push([e[0] - s * w * .2 + Math.cos(a) * w * R(.85, 1.1), e[1] - 5 + Math.sin(a) * w * .42 * R(.8, 1.1)]) } const q = t.shape(cl, C.red)
+    t.clip(q, () => { for (let k = 0; k < 34; k++) { const x = e[0] - s * w * .2 + R(-w, w), yy = e[1] - 5 + R(-w * .4, w * .5); t.line([[x, yy + 5], [x + R(-2, 2), yy], [x + R(-4, 4), yy - 6]], R(.9, 2), r() < .45 ? C.hot : r() < .6 ? C.redDeep : '#e8854f', { a: .2, b: .4 }) } }); for (let k = 0; k < 44; k++) { const a = R(-3.5, .4), x = e[0] - s * w * .2 + Math.cos(a) * w, yy = e[1] - 5 + Math.sin(a) * w * .42; t.line([[x, yy], [x + Math.cos(a) * w * .1, yy - w * R(.08, .2)], [x + Math.cos(a) * w * .2, yy - w * R(.2, .42)]], 1.7, r() < .3 ? C.redDeep : r() < .7 ? C.hot : C.dusk) } }
+  // agave grande
+  const ax = 350, ay = 628, leaf = (a, l, w, bend, k) => { const tip = [ax + Math.cos(a) * l, ay + Math.sin(a) * l * .92], mid = [ax + Math.cos(a - bend) * l * .52, ay + Math.sin(a - bend) * l * .5], S = t.spline([[ax + Math.cos(a) * 12, ay], mid, tip], false, 16), n = S.length - 1, L = [], Q = []
+    S.forEach((p, i) => { const u = i / n, b = S[Math.min(n, i + 1)], c = S[Math.max(0, i - 1)], d = Math.hypot(b[0] - c[0], b[1] - c[1]), h = w * (.62 + .5 * Math.sin(Math.min(1, u * 1.6) * 2.2)) * (1 - u ** 3.2) * .62; L.push([p[0] - (b[1] - c[1]) / d * h, p[1] + (b[0] - c[0]) / d * h]); Q.push([p[0] + (b[1] - c[1]) / d * h, p[1] - (b[0] - c[0]) / d * h]) })
+    const q = L.concat([...Q].reverse()); t.poly(q, t.wash(ax, ay, tip[0], tip[1], [[0, '#1b3a3e'], [.45, k ? '#3f6872' : '#4b7078'], [1, '#9db0a2']]))
+    t.clip(q, () => { t.poly(S.concat([...(Math.cos(a) > 0 ? L : Q)].reverse()), 'rgba(16,32,40,.38)'); for (let i = 0; i < 16; i++) { const v = R(-.9, .9), s0 = Math.floor(R(2, n * .5)), s1 = Math.min(n, s0 + Math.floor(R(8, 20))), p = []; for (let j = s0; j <= s1; j++) p.push([S[j][0] + (L[j][0] - S[j][0]) * v, S[j][1] + (L[j][1] - S[j][1]) * v]); if (p.length > 2) t.stroke(p, R(.7, 1.7), r() < .5 ? C.night : '#a9bbae', { a: .3, b: .6 }) } })
+    t.stroke(L, 2.4, C.black, { a: 0, b: .1, min: .4 }); t.stroke(Q, 2.4, C.black, { a: 0, b: .1, min: .4 })
+    for (let i = 7; i < n - 2; i += 3) for (const [E, s] of [[L, 1], [Q, -1]]) { const p = E[i], c = S[i], d = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1; t.line([p, [p[0] + (p[0] - c[0]) / d * 4.5, p[1] + (p[1] - c[1]) / d * 4.5 - 1.5]], 2, C.redInk, { a: 0, b: .9 }) }
+    t.line([S[n - 1], [tip[0] + Math.cos(a) * 11, tip[1] + Math.sin(a) * 11]], 3.6, C.redInk, { a: 0, b: .9 }) }
+  const LV = []; for (let i = 0; i < 9; i++) LV.push([-2.98 + i * .355, 236 - Math.abs(i - 4) * 5, 32, (i - 4) * -.045, 0]); for (let i = 0; i < 8; i++) LV.push([-2.8 + i * .353, 186, 33, (i - 3.5) * -.06, 1]); for (let i = 0; i < 6; i++) LV.push([-2.62 + i * .42, 124, 31, (i - 2.5) * -.08, 0])
+  const ord = (o) => LV.slice(...o).sort((a, b) => Math.abs(b[0] + 1.57) < Math.abs(a[0] + 1.57) ? 1 : -1); [[0, 9], [9, 17], [17, 23]].forEach((o) => ord(o).forEach((l) => leaf(...l)))
+  // franjas de papel
+  g.fillStyle = C.teal; g.fillRect(0, FL - 12, W, 18); t.line([[0, FL - 12], [W, FL - 12]], 1.6); g.fillStyle = C.paper; g.fillRect(0, FL + 6, W, H); t.line([[0, FL + 6], [W, FL + 6]], 1.6)
+  const q = t.spline([[456, 690], [482, 688], [508, 691], [510, 716], [508, 742], [482, 744], [456, 741], [454, 716]], true, 8); t.poly(q, C.red); for (const [a, l] of [[-2.7, 19], [-2.2, 23], [-1.57, 27], [-.94, 23], [-.44, 19]]) t.line([[482, 734], [482 + Math.cos(a) * l * .5, 734 + Math.sin(a) * l * .6], [482 + Math.cos(a) * l, 734 + Math.sin(a) * l * 1.3]], 6, C.light, { a: .2, b: .7 })
+}))
+</script>
+</body></html>

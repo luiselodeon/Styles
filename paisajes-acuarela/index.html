@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Paisajes en acuarela</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Inknut+Antiqua:wght@500;700&display=swap">
+<style>
+  :root { --canvas: #e9e9ec; --canvas-ink: #6e6e73; }
+  :root {
+    --taste-ground: #eeede8;
+    --taste-ink: #14171a;
+    --taste-ink-soft: #4e5484;
+    --taste-line: #b4bbd8;
+    --taste-sky: #5fa3d8;
+    --taste-violet: #8a97c1;
+    --taste-lime: #9eb609;
+    --taste-forest: #2f4421;
+    --taste-slate: #4e7898;
+    --taste-stone: #e4ddc9;
+    --taste-accent: #dd3a24;
+    --taste-display: "Inknut Antiqua", Georgia, serif;
+    --taste-sans: "Alegreya Sans", system-ui, sans-serif;
+  }
+</style>
+<script src="canvas.js"></script>
+<script>
+/* Pintor: cada dibujo del lienzo sale de aquí. Medidas en px de la pieza; el lienzo se pinta al doble. */
+const pintor = (() => {
+  const { floor, sqrt, abs, min, max, sin, cos, PI } = Math
+  const hypot = (a, b) => sqrt(a * a + b * b) // Math.hypot es ≈ 10× más lento, y esto corre por píxel
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue('--taste-' + n).trim()
+  const rgb = (h) => (h[0] === '#' ? h : css(h)).match(/[0-9a-f]{2}/gi).map((v) => parseInt(v, 16))
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+  const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 69069)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+  const noise = (x, y, s) => {
+    const i = floor(x), j = floor(y); let u = x - i, v = y - j
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v)
+    const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s)
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+  }
+  const fbm = (x, y, s, o = 3) => { let t = 0, a = .5, n = 0; for (let k = 0; k < o; k++) { t += a * noise(x, y, s + k); n += a; a *= .5; x *= 2.03; y *= 2.03 } return t / n }
+  // celdas: las tres distancias menores y el identificador de la celda, en W para no crear objetos por píxel
+  const W = { a: 0, b: 0, c: 0, id: 0 }
+  const cells = (x, y, s, j = .8, stag = 0) => {
+    const i = floor(x), k = floor(y); W.a = W.b = W.c = 9
+    for (let q = k - 1; q <= k + 1; q++) for (let p = i - 1; p <= i + 1; p++) {
+      const d = hypot(p + .5 + (q & 1 ? stag : -stag) + (hash(p, q, s) - .5) * j - x, q + .5 + (hash(p, q, s + 9) - .5) * j - y)
+      if (d < W.a) { W.c = W.b; W.b = W.a; W.a = d; W.id = hash(p, q, s + 5) } else if (d < W.b) { W.c = W.b; W.b = d } else if (d < W.c) W.c = d
+    }
+    return W
+  }
+
+  function paint(canvas, scene) {
+    const S = 2, w = canvas.clientWidth, h = canvas.clientHeight
+    canvas.width = w * S; canvas.height = h * S
+    const g = canvas.getContext('2d', { willReadFrequently: true })
+    const mask = new OffscreenCanvas(w * S, h * S).getContext('2d', { willReadFrequently: true })
+    const INK = rgb('ink')
+
+    // borde temblado: la mancha y su línea comparten los mismos puntos
+    const rough = (pts, amp = 1.6, seed = 1, closed = true) => {
+      const out = [], n = pts.length
+      for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const [x, y] = pts[i], [X, Y] = pts[(i + 1) % n], k = max(1, floor(hypot(X - x, Y - y) / 3))
+        for (let t = 0; t < k; t++) {
+          const a = x + (X - x) * t / k, b = y + (Y - y) * t / k
+          out.push([a + (fbm(a / 11, b / 11, seed) - .5) * 2.4 * amp, b + (fbm(a / 11, b / 11, seed + 40) - .5) * 2.4 * amp])
+        }
+      }
+      if (!closed) out.push(pts[n - 1])
+      return out
+    }
+    const trace = (c, pts) => { c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); c.closePath() }
+
+    // aguada: fn(x, y) devuelve el color del píxel, o null para dejar lo de abajo
+    const wash = (shape, fn) => {
+      let x0 = 0, y0 = 0, x1 = w, y1 = h, m = null
+      if (Array.isArray(shape)) {
+        const xs = shape.map((p) => p[0]), ys = shape.map((p) => p[1])
+        x0 = max(0, floor(min(...xs)) - 1); y0 = max(0, floor(min(...ys)) - 1); x1 = min(w, max(...xs) + 2 | 0); y1 = min(h, max(...ys) + 2 | 0)
+      } else if (shape) { x0 = max(0, floor(shape.x)); y0 = max(0, floor(shape.y)); x1 = min(w, shape.x + shape.w | 0); y1 = min(h, shape.y + shape.h | 0) }
+      const bw = (x1 - x0) * S, bh = (y1 - y0) * S; if (bw <= 0 || bh <= 0) return
+      if (Array.isArray(shape)) {
+        mask.setTransform(1, 0, 0, 1, 0, 0); mask.clearRect(0, 0, w * S, h * S); mask.setTransform(S, 0, 0, S, 0, 0)
+        trace(mask, shape); mask.fill(); m = mask.getImageData(x0 * S, y0 * S, bw, bh).data
+      }
+      const im = g.getImageData(x0 * S, y0 * S, bw, bh), d = im.data
+      for (let j = 0, i = 0; j < bh; j++) for (let k = 0; k < bw; k++, i += 4) {
+        const a = m ? m[i + 3] / 255 : 1; if (!a) continue
+        const c = fn(x0 + k / S, y0 + j / S); if (!c) continue
+        for (let q = 0; q < 3; q++) d[i + q] += (c[q] - d[i + q]) * a
+        d[i + 3] = 255
+      }
+      g.putImageData(im, x0 * S, y0 * S)
+    }
+
+    // línea de tinta: grueso variable y cortes
+    const ink = (pts, { w: lw = 1.7, gap = .3, seed = 3, color = INK } = {}) => {
+      g.setTransform(S, 0, 0, S, 0, 0); g.strokeStyle = `rgb(${color})`; g.lineCap = 'round'
+      for (let i = 1; i < pts.length; i++) {
+        const [x, y] = pts[i - 1], [X, Y] = pts[i]
+        if (noise(x / 9, y / 9, seed) < gap) continue
+        g.lineWidth = lw * (.45 + 1.1 * noise(x / 6, y / 6, seed + 7)); g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke()
+      }
+    }
+    const line = (pts, o = {}) => ink(rough(pts, o.amp ?? 1.1, o.seed ?? 3, false), o)
+    const area = (pts, color, o = {}) => {
+      const p = rough(pts, o.amp ?? 1.1, o.seed ?? 3), c = typeof color === 'function' ? color : ((k) => () => k)(rgb(color))
+      wash(p, c); if (o.ink !== 0) ink([...p, p[0]], { w: o.ink, gap: o.gap ?? .22, seed: o.seed })
+      return p
+    }
+
+    // masa de bolas: comparte la geometría de nubes y follaje
+    const balls = (list, bumps, seed, lo = .28, hi = .46) => {
+      const out = []
+      list.forEach(([x, y, r], i) => {
+        for (let k = 0; k < bumps; k++) { const a = -PI * (1.12 - 1.24 * (k + hash(i, k, seed)) / bumps), q = r * (lo + (hi - lo) * hash(k, i, seed + 1)); out.push([x + cos(a) * r * .86, y + sin(a) * r * .86, q]) }
+        out.push([x, y, r])
+      })
+      return out
+    }
+    const box = (l, m) => { const a = min(...l.map((c) => c[0] - c[2])) - m, b = min(...l.map((c) => c[1] - c[2])) - m; return { x: a, y: b, w: max(...l.map((c) => c[0] + c[2])) + m - a, h: max(...l.map((c) => c[1] + c[2])) + m - b } }
+
+    const cloud = (list, { seed = 1, light = [-.62, -.78], base = 1e9, shade = 0 } = {}) => {
+      const L = balls(list, 7, seed), B = box(L, 6), paper = rgb('ground'), v1 = rgb('violet'), v2 = rgb('#a9b2d6')
+      wash(B, (X, Y) => {
+        const x = X + (fbm(X / 9, Y / 9, seed + 20) - .5) * 5, y = Y + (fbm(X / 9, Y / 9, seed + 30) - .5) * 5
+        if (y > base + (noise(X / 26, 3, seed) - .5) * 12) return null
+        let o = -1, d = 0, other = 0
+        for (let i = L.length - 1; i >= 0; i--) { const c = L[i], e = c[2] - hypot(x - c[0], y - c[1]); if (e > 0) { if (o < 0) { o = i; d = e } else other = max(other, e) } }
+        if (o < 0) return null
+        const c = L[o], out = other < 1.4, n = noise(X / 10, Y / 10, seed + 3)
+        if (d < (out ? 1.5 : 1.2) * (.5 + n) && n > (out ? .36 : .66)) return INK
+        const f = cells(x / 34, y / 34, seed + 4).a, s = fbm(x / 95, y / 95, seed + 6, 2)
+        const v = ((x - c[0]) * light[0] + (y - c[1]) * light[1]) / c[2] * .42 + (.5 - f) * .55 + (s - .5) * 2.6 + .16 - shade + ((x - B.x - B.w / 2) / B.w * light[0] + (y - B.y - B.h * .5) / B.h * light[1]) * .9
+        return v > 0 ? paper : v > -.34 && fbm(x / 26, y / 26, seed + 8) > .5 ? v2 : v1
+      })
+    }
+
+    const foliage = (list, { seed = 1, light = [-.55, -.83], tones = ['#9eb609', '#7f8f14', '#3b5418', '#182713', '#111a2c'], leaf = 1, bias = 0 } = {}) => {
+      const L = balls(list, 6, seed, .3, .5), T = tones.map(rgb), hi = mix(T[0], [226, 232, 90], .28)
+      const B = box(L, 9)
+      wash(B, (X, Y) => {
+        const f = cells((X + 5 * noise(X / 6, Y / 6, seed + 11)) / (8 * leaf), (Y + 5 * noise(X / 6, Y / 6, seed + 12)) / (6 * leaf), seed + 3).a, q = (.62 - f) * 9 * leaf + (noise(X / 2.6, Y / 2.6, seed + 4) - .5) * 4
+        let o = -1, d = 0, in2 = 0
+        for (let i = L.length - 1; i >= 0; i--) { const c = L[i], e = c[2] + q - hypot(X - c[0], Y - c[1]); if (e > 0) { if (o < 0) { o = i; d = e } else in2 = max(in2, e) } }
+        if (o < 0) return null
+        const c = L[o], n = noise(X / 5, Y / 5, seed + 5)
+        if (d < 1.9 * n + .3 && in2 < 3 && n > .3) return INK
+        const r = c[2], big = fbm(X / (30 * leaf), Y / (24 * leaf), seed + 6)
+        let v = ((X - c[0]) * light[0] + (Y - c[1]) * light[1]) / r * .5 + (big - .5) * 2.3 + (.5 - f) * .42 - .2 + bias + ((X - B.x) / B.w - .5) * light[0] * .5 + ((Y - B.y) / B.h - .5) * light[1] * .7
+        const speck = noise(X / 1.7, Y / 1.7, seed + 8)
+        if (v < .04 && v > -.12 && n > .56 && (X * .8 + Y + 3 * n) % 4.4 < 1.3) return INK   // rayado corto donde cae la sombra
+        if (v > .04 && v < .3 && speck > .84) return T[3]          // hojas sueltas de tinta en el borde de la luz
+        if (v < -.3 && speck > .9) return T[2]                      // brillo perdido en lo oscuro
+        return v > .52 ? hi : v > .04 ? T[0] : v > -.1 ? T[1] : v > -.34 ? T[2] : v > -.72 ? T[3] : T[4]
+      })
+    }
+
+    // sillares: celdas irregulares, junta de tinta gruesa y sombra añil con borde rasgado
+    const stone = (pts, { size = [34, 24], seed = 1, shade = () => -1, joint = 1, map = (x, y) => [x, y], edge = 2 } = {}) => {
+      const sun = rgb('stone'), dark = rgb('ink-soft'), mid = rgb('violet'), rust = rgb('#6a3527')
+      const p = rough(pts, 1.6, seed)
+      wash(p, (X, Y) => {
+        const [mx, my] = map(X, Y), u = (mx + (noise(X / 8, Y / 8, seed) - .5) * 4) / size[0] + (noise(X / size[0] / 1.9, Y / size[1] / 1.9, seed + 7) - .5) * 1.1, v = (my + (noise(X / 8, Y / 8, seed + 1) - .5) * 4) / size[1] + (noise(X / size[0] / 2.4, Y / size[1] / 1.6, seed + 8) - .5) * .8
+        // g2 redondea las esquinas
+        const c = cells(u, v, seed + 2, .78, .25), id = c.id, g1 = c.b - c.a, g2 = c.c - c.a, gap = 1.25 * g1 * g2 / (g1 + g2 + 1e-6), n = noise(X / 6, Y / 6, seed + 3),
+          sh = shade(X, Y) + (id - .5) * .5 + (fbm(X / 16, Y / 16, seed + 4) - .5) * .9
+        const t = .05 * joint * (.5 + 1.3 * n)
+        if (gap < t) return n > .86 && sh < 0 ? rust : INK
+        if (gap < t + .035 && n > .7) return sh < 0 ? rust : INK
+        if (noise(X / 1.6, Y / 1.6, seed + 6) > .975) return INK
+        if (sh > .12) return mix(dark, mid, id * .38)
+        if (sh > 0 || (gap < .13 && id > .62)) return mix(mid, dark, .2)
+        return mix(sun, id > .5 ? [250, 240, 224] : [205, 188, 170], abs(id - .5) * .8)
+      })
+      if (edge) ink([...p, p[0]], { w: edge, gap: .1, seed })
+    }
+
+    // montaña: facetas de nieve al sol y en sombra, con tinta en las aristas
+    const mountain = (ridge, bottom, { seed = 1, scale = 1, lit = 'ground', dim = '#8db9d9', deep = '#5d86ab', line = 1.5 } = {}) => {
+      const p = rough([...ridge, [ridge.at(-1)[0], bottom], [ridge[0][0], bottom]], 3, seed), A = rgb(lit), D = rgb(dim), E = rgb(deep)
+      const top = ridge.reduce((a, b) => (b[1] < a[1] ? b : a))
+      // espolones: el ruido corre por el ángulo desde la cima, así las aristas bajan de ella
+      const H = (a, d, x, y) => abs(2 * fbm(a * 3.6 + .5 * noise(x / (70 * scale), y / (70 * scale), seed + 3), d / (170 * scale), seed, 4) - 1)
+      wash(p, (x, y) => {
+        const a = Math.atan2(x - top[0], y - top[1] + 26 * scale), d = hypot(x - top[0], y - top[1]), n = noise(x / 7, y / 7, seed + 9)
+        const k = (H(a + .035, d, x, y) - H(a - .035, d, x, y)) * 7 - a * .22 + .05 + (fbm(x / 15, y / 19, seed + 7) - .5) * 1.5
+        if (abs(k) < .045 && n > .6) return INK
+        if (k > 0) return A
+        if (k < -.42) return (x * .9 + y * .5) % 4.6 < 1.1 && n > .42 && noise(x / 34, y / 44, seed + 5) > .55 ? INK : E
+        return D
+      })
+      if (line) ink(p.slice(0, floor(p.length * .97)).filter((q) => q[1] < bottom - 3), { w: line, gap: .24, seed })
+    }
+
+    // ladera: dos o tres verdes en manchas de borde duro y matas de tinta
+    const hill = (pts, tones, { seed = 1, tufts = 40, stretch = 5, line = 1.5 } = {}) => {
+      const T = tones.map(rgb), p = rough(pts, 2, seed), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1])
+      wash(p, (x, y) => { const v = fbm(x / (17 * stretch), y / 15, seed + 2); return v > .54 ? T[0] : v > .4 ? T[1] : T[2] ?? T[1] })
+      if (line) ink([...p, p[0]], { w: line, gap: .35, seed })
+      const [a, b, c, d] = [min(...xs), max(...xs), min(...ys), max(...ys)]
+      g.setTransform(1, 0, 0, 1, 0, 0); trace(g, p); const inside = (x, y) => g.isPointInPath(x, y)
+      const spots = []; for (let i = 0; i < tufts; i++) { const x = a + (b - a) * hash(i, 1, seed), y = c + (d - c) * hash(i, 2, seed); if (inside(x, y)) spots.push([x, y]) }
+      spots.forEach(([x, y], i) => { for (let k = 0; k < 4; k++) ink([[x + k * 2.6, y], [x + k * 2.6 + 1.4, y - 3 - 4 * hash(i, k, seed)]], { w: 1.1, gap: 0 }) })
+    }
+
+    // agua: lo de arriba reflejado en franjas rasgadas, luces planas y rayas de tinta
+    const water = (y0, { seed = 1, x0 = 0, x1 = w, y1 = h, squash = 1.15, light = '#9faeca' } = {}) => {
+      const src = g.getImageData(0, 0, w * S, h * S).data, Lt = rgb(light), blue = rgb('#3f538e'), pale = rgb('#d3dbe8')
+      // altura en franjas que crecen de a a a + b px hacia la orilla cercana, sin saltos de fase
+      const rows = (a, b, t) => (y1 - y0) / b * Math.log(1 + b * t / a)
+      wash({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, (x, y) => {
+        const t = (y - y0) / (y1 - y0), band = noise(x / 40, rows(3, 8, t), seed) - .5
+        const sx = min(w - 1, max(0, x + band * (10 + 40 * t) + (noise(x / 14, y / 1.7, seed + 2) - .5) * (4 + 12 * t))), sy = max(0, y0 - (y - y0) * squash - abs(band) * 16 * t - 1)
+        const i = (floor(sy * S) * w * S + floor(sx * S)) * 4, r = fbm(x / 70, rows(3, 9, t), seed + 4)
+        const st = noise(x / 34, rows(1.2, 1.4, t), seed + 7)
+        if (st > .945 - .05 * (1 - t) && t < .75) return INK
+        if (r > .66) return pale
+        if (r < .27 + .2 * max(0, t - .55)) return Lt
+        const c = [src[i], src[i + 1], src[i + 2]], l = (c[0] + c[1] + c[2]) / 765
+        return mix(c, l < .36 ? blue : Lt, l < .36 ? .34 : .3)
+      })
+    }
+
+    // papel prensado en frío: relieve oblicuo de ≈ 4 px y pigmento que se posa
+    const paper = (force = 1) => wash(null, ((data) => {
+      const c = [0, 0, 0]
+      return (x, y) => {
+        const i = (floor(y * S + .5) * w * S + floor(x * S + .5)) * 4
+        const u = (x * .9 + y * .44) / 2.9, v = (y * .9 - x * .44) / 1.9
+        const e = (noise(u, v, 91) - noise(u + .42, v + .55, 91)) * .75 + (noise(v * 1.7 + u * .5, u * 1.6, 93) - noise(v * 1.7 + u * .5 + .6, u * 1.6 + .5, 93)) * .6, p = fbm(x / 60, y / 48, 95, 3) - .5, q = noise(x / 1.1, y / 1.1, 97) - .5
+        for (let k = 0; k < 3; k++) { const b = data[i + k]; c[k] = min(255, max(0, b + (e * (14 + b * .17) + q * 9) * force - p * (255 - b) * b / 255 * .8)) }
+        return c
+      }
+    })(g.getImageData(0, 0, w * S, h * S).data))
+
+    const sky = (top, low, y1 = h, seed = 5) => { const a = rgb(top), b = rgb(low); wash({ x: 0, y: 0, w, h: y1 }, (x, y) => mix(a, b, min(1, max(0, y / y1 + (fbm(x / 120, y / 60, seed) - .5) * .5)))) }
+
+    scene({ w, h, g, S, rgb, mix, hash, noise, fbm, wash, ink, line, area, rough, cloud, foliage, stone, mountain, hill, water, paper, sky, INK })
+  }
+  return (id, scene) => taste.setup(id, (root) => {
+    const cs = [...root.querySelectorAll('canvas')], ro = new ResizeObserver((es) => es.forEach((e) => setTimeout(paint, 0, e.target, scene)))
+    cs.forEach((c) => ro.observe(c)); return () => ro.disconnect()
+  })
+})()
+</script>
+</head><body>
+<!--
+TASTE · Paisajes en acuarela
+Source:   references/ref2-1.jpg a ref2-4.jpg, reunidas en source.png · 2026-12-28
+          source.png is the reference: not committed, remove it before sharing
+Feels:    luminoso, de aire libre y con peso; mancha saturada a sangre, tinta suelta y papel que se toca
+Rules:    - Escena a sangre: el papel #eeede8 solo asoma como luz (nube, cal, nieve), ≈ 20% de la vista
+          - Sombra violeta #8a97c1 en nube y cal, añil #4e5484 en piedra; borde duro, nunca gris ni difuminado
+          - Follaje en 4 tonos de corte seco: lima #9eb609 al sol, #2f4421 y #111a2c dentro; ≈ 50% queda oscuro
+          - Tinta #14171a de 1,5-2px, cortada en ≈ 25% del contorno; juntas de piedra de 3-4px
+          - Grano oblicuo de ≈ 4px de paso sobre todo el dibujo, ± 6% de luz, también encima de la tinta
+          - Un solo rojo #dd3a24, 1-5% de la vista, junto a lima o azul; lo lejano vira a pizarra #4e7898
+Swaps:    las imágenes no tienen letra: Inknut Antiqua y Alegreya Sans (licencia abierta) son propuesta, no medida
+          Medido en los originales: colores, porcentajes (media de las cuatro, por color más cercano) y grano
+          A ojo (≈): grueso y cortes de la línea, reparto de luz y sombra en el follaje
+          Dibujos en <canvas> con el pintor de <head>, a 1 px de pieza por px de original; se pintan al abrir
+Avoid:    sombras difuminadas, degradados lisos, contornos cerrados y uniformes, objetos sueltos sobre papel vacío,
+          letra encima del dibujo, copiar escenas, firmas o marcas de agua de las referencias
+-->
+<template id="source" data-x="0" data-y="0" data-name="Source · los cuatro paisajes de references/" data-w="720">
+<style>:host{display:block;background:var(--taste-ground)}.w{padding:20px}img{display:block;width:680px;height:680px}p{margin:12px 0 0;font:500 14px/20px var(--taste-sans);color:var(--taste-ink-soft)}</style>
+<div class="w"><img src="source.png" alt="Las cuatro ilustraciones de referencia"><p>source.png · 1400×1400 · hoja con ref2-1 a ref2-4 de references/. Obra de sus autores, solo para comparar.</p></div>
+</template>
+<template id="palette" data-x="800" data-y="0" data-name="Palette · papel, cielo, violeta de sombra y lima al sol" data-w="700">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-family:var(--taste-sans);font-variant-numeric:lining-nums}.w{padding:28px}.s{display:flex;height:130px;border:2px solid var(--taste-ink)}.k{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 16px;margin-top:24px;font:500 15px/20px var(--taste-sans)}.k i{display:block;height:38px;border:1.5px solid var(--taste-ink);margin-bottom:8px}.k b{font-weight:700}.k span{display:block;color:var(--taste-ink-soft);font-size:14px;line-height:18px}</style>
+<div class="w"><div class="s"><div style="flex:19.9;background:#eeede8"></div><div style="flex:14.6;background:#5fa3d8"></div><div style="flex:13.1;background:#8a97c1"></div><div style="flex:9.7;background:#8d7a70"></div><div style="flex:9.2;background:#14171a"></div><div style="flex:6.7;background:#edcaac"></div><div style="flex:6.1;background:#9eb609"></div><div style="flex:5.4;background:#4e5484"></div><div style="flex:5.2;background:#2f4421"></div><div style="flex:4.9;background:#4e7898"></div><div style="flex:3.8;background:#b4a050"></div><div style="flex:1.3;background:#dd3a24"></div></div><div class="k"><div><i style="background:#eeede8"></i><b>papel</b> #eeede8<span>19,9 % · nubes, cal, nieve, margen</span></div><div><i style="background:#5fa3d8"></i><b>cielo</b> #5fa3d8<span>14,6 % · cielo; aclara a #a2bae7</span></div><div><i style="background:#8a97c1"></i><b>violeta</b> #8a97c1<span>13,1 % · sombra de nube; claro #b4bbd8</span></div><div><i style="background:#8d7a70"></i><b>tierra</b> #8d7a70<span>9,7 % · madera, paja, piedra lejana</span></div><div><i style="background:#14171a"></i><b>tinta</b> #14171a<span>9,2 % · línea, juntas, fondo de copa</span></div><div><i style="background:#edcaac"></i><b>camino</b> #edcaac<span>6,7 % · caminos, piedra al sol</span></div><div><i style="background:#9eb609"></i><b>lima</b> #9eb609<span>6,1 % · follaje al sol; pradera #c0cd80</span></div><div><i style="background:#4e5484"></i><b>añil</b> #4e5484<span>5,4 % · piedra y muro en sombra</span></div><div><i style="background:#2f4421"></i><b>bosque</b> #2f4421<span>5,2 % · follaje en sombra</span></div><div><i style="background:#4e7898"></i><b>pizarra</b> #4e7898<span>4,9 % · montes lejanos</span></div><div><i style="background:#b4a050"></i><b>ocre</b> #b4a050<span>3,8 % · laderas y copas de otoño</span></div><div><i style="background:#dd3a24"></i><b>rojo</b> #dd3a24<span>1,3 % · un solo acento; velado #e8776a</span></div></div></div>
+</template>
+<template id="fonts" data-x="1580" data-y="0" data-name="Fonts · romana entintada y palo seco de pluma" data-w="660">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-family:var(--taste-sans);font-variant-numeric:lining-nums}.c{padding:26px 32px;display:grid;grid-template-columns:180px 1fr;gap:10px 24px;align-items:center}.c+.c{border-top:2px solid var(--taste-ink)}.a{font-size:104px;line-height:1.25}.s{font-size:18px;line-height:30px;word-break:break-all}.u{grid-column:1/-1;font-size:23px;line-height:36px}.u small,.m{font:500 14px/20px var(--taste-sans);color:var(--taste-ink-soft)}.m{grid-column:1/-1}</style>
+<div class="c" style="font-family:var(--taste-display)"><div class="a" style="font-weight:700">Aa</div><div class="s" style="font-weight:500">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóú 0123456789</div><div class="u" style="font-weight:700">Puente de Arriba <small>700 · nombre del lugar</small></div><div class="u" style="font-weight:500">Puente de Arriba <small>500 · títulos</small></div><div class="m">Inknut Antiqua · propuesta: las imágenes no tienen letra. Trazo grueso e irregular, como el sillar</div></div>
+<div class="c"><div class="a" style="font-weight:700">Aa</div><div class="s" style="font-weight:500;font-size:21px">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóú 0123456789</div><div class="u" style="font-weight:700">Salida a las 9:40 <small>700 · subtítulos y horas</small></div><div class="u" style="font-weight:500">Salida a las 9:40 <small>500 · texto y notas</small></div><div class="m">Alegreya Sans · propuesta: palo seco con pulso de pluma, acompaña sin competir con el dibujo</div></div>
+</template>
+<template id="type-scale" data-x="800" data-y="680" data-name="Type scale · del nombre del lugar a la nota" data-w="720">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-variant-numeric:lining-nums}.r{display:grid;grid-template-columns:1fr 200px;gap:20px;align-items:baseline;padding:14px 30px;border-top:1.5px solid var(--taste-line)}.r:first-of-type{border:0;padding-top:26px}.r:last-child{padding-bottom:26px}.l{font:500 14px/18px var(--taste-sans);color:var(--taste-ink-soft)}</style>
+<div class="r"><span style="font:700 56px/68px var(--taste-display);letter-spacing:-0.02em">Río Claro</span><span class="l">lugar · 700 · 56/68 · -0.02em</span></div><div class="r"><span style="font:500 30px/42px var(--taste-display);letter-spacing:-0.01em">La ruta del molino</span><span class="l">título · 500 · 30/42 · -0.01em</span></div><div class="r"><span style="font:700 23px/30px var(--taste-sans);letter-spacing:0">Tres horas junto al agua</span><span class="l">subtítulo · 700 · 23/30 · 0</span></div><div class="r"><span style="font:500 18px/27px var(--taste-sans);letter-spacing:0">El sendero sale del puente y sube entre robles hasta el collado.</span><span class="l">texto · 500 · 18/27 · 0</span></div><div class="r"><span style="font:500 15px/20px var(--taste-sans);letter-spacing:0.01em">Desnivel de 420 m, sin sombra desde la fuente</span><span class="l">nota · 500 · 15/20 · 0.01em</span></div>
+</template>
+<template id="signature" data-x="1580" data-y="720" data-name="Signature · faro de lago, nieve y cúmulo sobre agua" data-w="960">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:960px;height:740px}</style>
+<canvas role="img" aria-label="Faro blanco sobre un muelle de piedra, con montañas nevadas, una nube violeta y un velero rojo que se refleja en el lago"></canvas>
+</template>
+<script>pintor('signature', (p) => {
+  const { area, ink, line, cloud, foliage, stone, mountain, hill, water, paper, sky, rgb, mix, noise, fbm, wash } = p
+  sky('#3f97d6', '#a2c6ea', 470)
+  cloud([[60, 330, 54], [130, 300, 46], [190, 345, 44], [10, 300, 50]], { seed: 14, base: 420, shade: .1 })
+  cloud([[700, 330, 90], [830, 300, 100], [930, 330, 90], [600, 370, 60], [780, 200, 86], [860, 150, 70], [740, 120, 56], [800, 74, 44], [910, 240, 70], [660, 250, 60]], { seed: 5, shade: .3 })
+  mountain([[-20, 392], [60, 350], [130, 300], [190, 262], [236, 206], [262, 178], [296, 214], [338, 246], [372, 232], [410, 284], [470, 322], [540, 372], [620, 420]], 480, { seed: 8 })
+  hill([[-20, 420], [80, 396], [170, 418], [270, 400], [380, 428], [500, 412], [640, 436], [980, 420], [980, 544], [-20, 544]], ['#7fa9c4', '#5f8fb4', 'slate'], { seed: 3, tufts: 0, stretch: 2 })
+  hill([[-20, 462], [120, 446], [240, 470], [380, 458], [520, 474], [640, 470], [640, 544], [-20, 544]], ['#7f9f78', '#5f8a72', '#3d6a68'], { seed: 6, tufts: 0, stretch: 1.4 })
+  for (let i = 0; i < 26; i++) foliage([[i * 24 + 6 * p.hash(i, 1, 1), 516 - 9 * p.hash(i, 3, 1), 12 + 11 * p.hash(i, 2, 1)]], { seed: 60 + i, leaf: .55, tones: i % 3 ? ['#7c9a5a', '#5d8458', '#3d6656', '#2a4a4c', '#22384a'] : ['#a9b04a', '#879648', '#4c6e46', '#2f4d46', '#22384a'] })
+  // velero
+  const sail = (x, y, s) => {
+    area([[x - 30 * s, y - 12 * s], [x + 34 * s, y - 13 * s], [x + 24 * s, y], [x - 22 * s, y]], (X, Y) => rgb(Y > y - 6 * s ? '#5b3b34' : '#8d7a70'), { ink: 1.6 })
+    area([[x, y - 78 * s], [x + 36 * s, y - 20 * s], [x + 2 * s, y - 17 * s]], (X, Y) => rgb((X - x) > 15 * s + 3 * noise(X / 5, Y / 5, 3) ? '#a8281f' : 'accent'), { ink: 1.6, seed: 4 })
+    area([[x - 4 * s, y - 70 * s], [x - 4 * s, y - 18 * s], [x - 27 * s, y - 20 * s]], '#e8776a', { ink: 1.5, seed: 8 })
+    line([[x - 1 * s, y - 84 * s], [x - 1 * s, y - 13 * s]], { w: 2, gap: 0 })
+  }
+  sail(292, 541, 1)
+  // punta: árboles detrás, casa, faro
+  foliage([[905, 330, 74], [960, 400, 80], [860, 400, 62], [930, 460, 70]], { seed: 31, bias: -.13 })
+  foliage([[560, 462, 30], [600, 440, 26]], { seed: 35, leaf: .8 })
+  hill([[520, 480], [600, 462], [700, 452], [820, 456], [980, 450], [980, 540], [520, 540]], ['#a9bd2a', 'lime', '#6d8416'], { seed: 12, tufts: 30 })
+  // casa del guarda
+  area([[752, 404], [852, 402], [852, 468], [752, 470]], (x, y) => x > 818 || y < 416 + 4 * noise(x / 9, 1, 2) ? rgb('violet') : [246, 240, 228], { ink: 1.8 })
+  area([[738, 408], [764, 362], [838, 360], [866, 404]], (x, y) => rgb((y + 5 * noise(x / 8, y / 8, 4)) % 11 < 1.6 ? '#7d2c1c' : x > 806 + (y - 360) * .5 ? '#b5522f' : '#e08655'), { ink: 2, seed: 6 })
+  area([[776, 424], [796, 424], [796, 444], [776, 444]], 'ink-soft', { ink: 1.6 }); line([[786, 424], [786, 444]], { w: 1.4, color: rgb('ground'), gap: 0 }); line([[776, 434], [796, 434]], { w: 1.4, color: rgb('ground'), gap: 0 })
+  area([[812, 340], [826, 340], [826, 368], [812, 366]], (x) => rgb(x > 820 ? 'violet' : '#c99a86'), { ink: 1.6 })
+  // torre
+  const cx = 672, half = (y) => 27 + (y - 214) * .062
+  area([[cx - half(214), 214], [cx + half(214), 214], [cx + half(330), 330], [cx + half(474), 474], [cx - half(474), 474], [cx - half(330), 330]], (x, y) => {
+    const u = (x - cx) / half(y) + (fbm(x / 12, y / 26, 7) - .5) * .5
+    if (u > .34) return u > .52 && (y * 1.0 + x * .5) % 6.4 < 1.2 && noise(x / 6, y / 6, 3) > .42 ? p.INK : rgb(u > .78 ? 'ink-soft' : 'violet')
+    if (y < 228 + 6 * noise(x / 7, 1, 5)) return rgb('violet')
+    return u > .2 ? rgb('#c3c8df') : [250, 246, 236]
+  }, { ink: 2.1, seed: 9 })
+  for (const [y, k] of [[262, 0], [330, -8], [396, 3]]) { area([[cx - 8 + k, y], [cx + 5 + k, y], [cx + 5 + k, y + 19], [cx - 8 + k, y + 19]], 'ink-soft', { ink: 1.7, seed: y }); line([[cx - 11 + k, y + 21], [cx + 8 + k, y + 21]], { w: 1.8, gap: 0 }) }
+  area([[cx - 13, 474], [cx - 13, 446], [cx - 6, 436], [cx + 4, 436], [cx + 10, 446], [cx + 10, 474]], 'accent', { ink: 2 }); line([[cx - 2, 438], [cx - 2, 474]], { w: 1.1 })
+  // balcón, linterna y cúpula
+  area([[cx - 24, 158], [cx + 24, 158], [cx + 24, 202], [cx - 24, 202]], (x) => rgb(x > cx + 8 ? 'slate' : x > cx - 14 ? '#f3dc8c' : '#cfe0ee'), { ink: 1.8 })
+  for (const x of [-12, 0, 12]) line([[cx + x, 158], [cx + x, 202]], { w: 1.6, gap: 0 })
+  area([[cx - 30, 160], [cx - 22, 138], [cx - 6, 124], [cx + 6, 124], [cx + 22, 138], [cx + 30, 160]], (x, y) => rgb(x > cx + 6 + 4 * noise(x / 5, y / 5, 1) ? '#9c231c' : x + 9 * noise(x / 5, y / 6, 2) < cx - 7 && y < 152 ? '#ee6a55' : 'accent'), { ink: 2 })
+  line([[cx, 124], [cx, 102]], { w: 2, gap: 0 }); area([[cx - 4, 112], [cx + 4, 112], [cx + 4, 120], [cx - 4, 120]], 'ink', { ink: 1 })
+  area([[cx - 40, 202], [cx + 40, 202], [cx + 34, 214], [cx - 34, 214]], (x) => rgb(x > cx + 6 ? 'ink-soft' : 'stone'), { ink: 2 })
+  line([[cx - 41, 184], [cx + 41, 184]], { w: 1.6, gap: .1 }); for (let x = -40; x <= 40; x += 10) line([[cx + x, 184], [cx + x, 202]], { w: 1.3, gap: .1 })
+  foliage([[724, 472, 17], [742, 462, 20], [618, 474, 16]], { seed: 38, leaf: .7 })
+  // muelle de sillares
+  stone([[470, 512], [560, 494], [660, 484], [980, 482], [980, 552], [450, 552]], { seed: 21, size: [38, 25], shade: (x, y) => (y - 530) / 60 + (x - 740) / 400 })
+  stone([[392, 536], [412, 518], [446, 510], [478, 520], [494, 534], [500, 552], [384, 552]], { seed: 24, size: [44, 30], shade: (x, y) => (y - 534) / 40 + (x - 456) / 120 })
+  foliage([[880, 512, 34], [930, 500, 44], [842, 494, 22], [968, 530, 40]], { seed: 41, bias: -.1 })
+  foliage([[560, 500, 13], [580, 496, 16]], { seed: 44, leaf: .6 })
+  water(541, { seed: 9 })
+  // orilla cercana
+  foliage([[30, 690, 66], [104, 716, 52], [-10, 620, 50], [160, 742, 34]], { seed: 51, leaf: 1.1 })
+  stone([[176, 752], [184, 722], [214, 708], [250, 712], [268, 730], [276, 752]], { seed: 27, size: [52, 36], shade: (x, y) => (x - 236) / 50 + (y - 734) / 50 })
+  for (const [x, y] of [[404, 128], [432, 112], [452, 140]]) { line([[x - 9, y - 4], [x - 3, y - 5], [x, y]], { w: 1.7, gap: 0 }); line([[x, y], [x + 4, y - 6], [x + 10, y - 5]], { w: 1.7, gap: 0 }) }
+  paper()
+})</script>
+<template id="cloud" data-x="0" data-y="860" data-name="Cloud · cúmulo de papel con sombra violeta" data-w="480">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:480px;height:340px}</style>
+<canvas role="img" aria-label="Nube blanca con sombra violeta de borde duro sobre cielo azul"></canvas>
+</template>
+<script>pintor('cloud', (p) => {
+  p.sky('#4f9fd8', '#a2c6ea')
+  p.cloud([[70, 330, 70], [180, 300, 84], [300, 290, 90], [410, 330, 80], [230, 210, 74], [300, 150, 62], [262, 92, 44], [370, 222, 50]], { seed: 77, shade: .2 })
+  p.paper()
+})</script>
+<template id="foliage" data-x="800" data-y="1150" data-name="Foliage · lima al sol, bosque y azul noche dentro" data-w="480">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:480px;height:340px}</style>
+<canvas role="img" aria-label="Copas de árbol con luz lima, sombra oscura y borde de tinta"></canvas>
+</template>
+<script>pintor('foliage', (p) => {
+  p.sky('#8fb9d8', '#c9dbe2')
+  p.hill([[-10, 200], [120, 170], [260, 196], [490, 160], [490, 350], [-10, 350]], ['#8fb3bd', '#6f9dae', 'slate'], { seed: 4, tufts: 0 })
+  p.foliage([[120, 250, 40], [70, 270, 44], [180, 270, 38], [420, 250, 48], [470, 270, 50]], { seed: 9, leaf: .8, tones: ['#8fae6a', '#6d9666', '#4a7a68', '#33605f', '#284a58'] })
+  p.area([[236, 340], [246, 250], [230, 200], [240, 198], [256, 236], [282, 190], [290, 194], [268, 250], [274, 340]], (x, y) => p.rgb(x + 9 * p.noise(x / 4, y / 13, 2) > 260 ? '#111a2c' : '#5b463c'), { ink: 2 })
+  p.foliage([[256, 96, 62], [196, 150, 56], [318, 146, 58], [250, 180, 54], [160, 196, 34], [352, 192, 34]], { seed: 23, bias: -.02 })
+  p.hill([[-10, 318], [150, 306], [300, 314], [490, 302], [490, 350], [-10, 350]], ['#b9c93a', 'lime', '#66801c'], { seed: 7, tufts: 34 })
+  p.paper()
+})</script>
+<template id="stone" data-x="1580" data-y="1570" data-name="Stone · sillar irregular, sol crema y sombra añil" data-w="480">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:480px;height:320px}</style>
+<canvas role="img" aria-label="Muro de piedra con escalera, mitad al sol y mitad en sombra, con hiedra"></canvas>
+</template>
+<script>pintor('stone', (p) => {
+  p.sky('#5f8f96', '#8fb5b0')
+  const sh = (x, y) => (x - 290 + (y - 160) * .55) / 60
+  p.stone([[-6, 60], [90, 46], [200, 54], [330, 42], [490, 50], [490, 326], [-6, 326]], { seed: 6, size: [62, 42], shade: sh })
+  p.stone([[-6, 34], [240, 24], [490, 32], [490, 56], [330, 46], [200, 58], [90, 50], [-6, 64]], { seed: 9, size: [92, 60], shade: sh })
+  p.foliage([[418, 40, 38], [462, 60, 46], [440, 104, 30], [452, 146, 20], [444, 176, 12]], { seed: 14, leaf: .9 })
+  p.foliage([[30, 312, 40], [90, 330, 34], [-6, 270, 26]], { seed: 18, leaf: .9 })
+  p.paper()
+})</script>
+<template id="water" data-x="0" data-y="1310" data-name="Water · reflejo en franjas rasgadas, no espejo" data-w="480">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:480px;height:340px}</style>
+<canvas role="img" aria-label="Boya roja, postes de madera y arbustos reflejados en agua en calma"></canvas>
+</template>
+<script>pintor('water', (p) => {
+  p.sky('#bcd0da', '#dfe5e2')
+  p.foliage([[40, 90, 60], [120, 110, 50], [190, 126, 34], [-10, 130, 50]], { seed: 13, tones: ['#6f9a78', '#4f7f70', '#35615f', '#264a50', '#1e3644'] })
+  p.foliage([[20, 140, 44], [84, 150, 34], [470, 130, 40]], { seed: 16, leaf: .9 })
+  p.stone([[-6, 176], [4, 152], [60, 142], [120, 150], [156, 164], [168, 182], [-6, 182]], { seed: 5, size: [44, 28], shade: (x, y) => (x - 110) / 80 + (y - 164) / 40 })
+  for (const [x, y] of [[352, 70], [398, 92], [440, 60]]) p.area([[x, y], [x + 16, y - 3], [x + 18, 180], [x - 1, 180]], (X, Y) => p.noise(X / 2.4, Y / 22, 5) > .72 ? p.INK : p.rgb(X > x + 9 ? 'ink-soft' : '#b99a86'), { ink: 1.9, seed: x })
+  p.line([[360, 88], [380, 112], [404, 104], [424, 100], [446, 78]], { w: 2, gap: .12 })
+  p.area([[236, 180], [240, 146], [256, 120], [280, 120], [296, 146], [300, 180]], (x, y) => y > 140 && y < 156 ? p.rgb(x + 6 * p.noise(x / 4, y / 4, 8) > 280 ? 'violet' : 'ground') : p.rgb(x > 278 + 5 * p.noise(y / 6, 1, 2) ? '#94231c' : x + 7 * p.noise(x / 5, y / 7, 8) < 257 ? '#ee6a55' : 'accent'), { ink: 2 })
+  p.line([[268, 120], [268, 92]], { w: 2.4, gap: 0 }); p.area([[260, 82], [276, 82], [276, 94], [260, 94]], '#f3dc8c', { ink: 1.7 })
+  p.water(180, { seed: 12, squash: 1.05 })
+  p.paper()
+})</script>
+<template id="paper" data-x="2140" data-y="1570" data-name="Paper · grano en frío, cuatro aguadas y su tinta" data-w="660">
+<style>:host{display:block;background:var(--taste-ground)} canvas{display:block;width:660px;height:230px}</style>
+<canvas role="img" aria-label="Cuatro aguadas sobre papel con grano: cielo con contorno cortado, violeta con rayado, lima con fleco y camino con punteado"></canvas>
+</template>
+<script>pintor('paper', (p) => {
+  p.wash(null, () => p.rgb('ground'))
+  const tile = (x, c, d) => p.area([[x, 26], [x + 132, 24], [x + 134, 204], [x - 1, 206]], (X, Y) => p.rgb(p.fbm(X / 40, Y / 34, x) > .5 ? c : d), { ink: 0, amp: 2.4, seed: x })
+  tile(26, 'sky', '#4f97d2'); tile(184, 'violet', '#a3add3'); tile(342, 'lime', '#8ca00e'); tile(500, '#edcaac', '#e3bb9c')
+  const arc = (x, y, r, a, b) => Array.from({ length: 24 }, (_, i) => [x + r * Math.cos(a + (b - a) * i / 23), y + r * Math.sin(a + (b - a) * i / 23)])
+  p.line([...arc(66, 128, 26, 3.1, 5.1), ...arc(96, 98, 28, 3.4, 6.2), ...arc(130, 128, 22, 4.6, 7.4)], { w: 2.2, gap: .3 })
+  for (let i = 0; i < 25; i++) p.line([[198 + i * 4.4, 186 - 30 * p.hash(i, 1, 1)], [206 + i * 4.4, 60 + i * 2 + 26 * p.hash(i, 2, 1)]], { w: 1.4, gap: .2, seed: i })
+  for (const [x, y, q, a0, a1] of [[374, 126, 22, 2.7, 5.3], [408, 98, 30, 3.5, 6], [444, 132, 22, 4.5, 7.4], [392, 160, 20, 1.2, 3.2], [430, 166, 18, .2, 2.4]]) for (let a = a0, i = 0; a < a1; a += 3.4 / q, i++) {
+    const l = 3 + 7 * p.hash(i, x, 2), t = a + .7 * (p.hash(i, y, 3) - .3); if (p.hash(i, x, 9) > .16) p.ink([[x + q * Math.cos(a), y + q * Math.sin(a)], [x + q * Math.cos(a) + l * Math.cos(t), y + q * Math.sin(a) + l * Math.sin(t)]], { w: 2.3, gap: 0, seed: i })
+  }
+  for (let i = 0; i < 240; i++) { const u = p.hash(i, 1, 3), v = Math.sqrt(p.hash(i, 2, 3)), x = 512 + u * 110, y = 40 + v * 152; p.ink([[x, y], [x + .4 + 1.6 * p.hash(i, 3, 3), y + .3]], { w: 1.2 + 1.7 * p.hash(i, 4, 3), gap: 0 }) }
+  p.paper()
+})</script>
+<template id="application" data-x="2620" data-y="0" data-name="Application · cartel de vuelos en globo" data-w="560">
+<style>:host{display:block;background:var(--taste-ground);color:var(--taste-ink);font-variant-numeric:lining-nums}canvas{display:block;width:560px;height:590px}.t{border-top:2px solid var(--taste-ink);padding:22px 32px 28px;display:grid;grid-template-columns:1fr auto;gap:4px 24px;align-items:end}h2{grid-column:1/-1;margin:0;font:700 56px/68px var(--taste-display);letter-spacing:-0.02em}p{margin:0;font:500 18px/27px var(--taste-sans)}b{font:700 23px/30px var(--taste-sans);color:var(--taste-ink-soft)}</style>
+<canvas role="img" aria-label="Globo rojo sobre un valle con camino, laderas y montes violetas"></canvas>
+<div class="t"><h2>Valle en globo</h2><p>Vuelos de una hora sobre la vega.<br>Reserva en la casa del prado.</p><b>Sábados, 7:15</b></div>
+</template>
+<script>pintor('application', (p) => {
+  const { rgb, noise, area, line } = p
+  p.sky('#3f97d6', '#b4cdea', 400)
+  p.cloud([[-10, 330, 60], [70, 300, 66], [150, 330, 56], [40, 236, 46], [100, 250, 40]], { seed: 6, shade: .2, base: 392 })
+  p.cloud([[470, 350, 60], [540, 320, 70], [400, 372, 40]], { seed: 19, shade: .2, base: 400 })
+  p.mountain([[-10, 366], [70, 334], [150, 352], [240, 316], [312, 342], [380, 304], [430, 288], [490, 330], [570, 350]], 450, { seed: 31, scale: .8, lit: '#b9a3c4', dim: '#8a86b8', deep: '#5d6fa3' })
+  p.hill([[-10, 400], [120, 378], [260, 404], [400, 380], [570, 398], [570, 480], [-10, 480]], ['#7fa9b4', '#5b8ca0', 'slate'], { seed: 5, tufts: 0, stretch: 2 })
+  p.hill([[-10, 436], [140, 412], [300, 440], [570, 416], [570, 560], [-10, 560]], ['#e0cf7c', '#c0cd80', '#b4a050'], { seed: 8, tufts: 26 })
+  for (let i = 0; i < 15; i++) { const x = i * 40 + 24 * p.hash(i, 1, 4), y = 424 + 24 * p.hash(i, 2, 4), q = 7 + 9 * p.hash(i, 3, 4); p.foliage([[x + q * 1.3, y + 3, q * .8], [x - q, y + 4, q * .7], [x, y, q]], { seed: 80 + i, leaf: .5, tones: i % 3 ? ['#a9b04a', '#879648', '#4c6e46', '#2f4d46', '#22384a'] : ['#e0a04a', '#c07a3a', '#8a5236', '#54383a', '#2c2a3c'] }) }
+  p.hill([[-10, 486], [160, 470], [330, 484], [570, 462], [570, 600], [-10, 600]], ['#b9c93a', 'lime', '#728a1a'], { seed: 11, tufts: 60 })
+  area([[318, 483], [352, 482], [330, 500], [286, 520], [300, 548], [350, 600], [190, 600], [214, 548], [232, 516], [296, 498]], (x, y) => rgb(p.fbm(x / 30, y / 9, 4) > .56 ? '#d9b096' : '#edcaac'), { ink: 1.8, amp: 2 })
+  // globo: gajos rojos y de papel, sombra por la derecha
+  const cx = 322, cy = 170, R = 112, gx = (k, y) => k * (y < cy ? Math.sqrt(Math.max(0, 1 - ((y - cy) / R) ** 2)) : 1 - .84 * ((y - cy) / 142) ** 1.5) * R
+  const side = (k) => Array.from({ length: 30 }, (_, i) => { const y = cy - R + 254 * i / 29; return [cx + gx(k, y), y] })
+  area([...side(1), ...side(-1).reverse()], (x, y) => {
+    const u = (x - cx) / Math.max(1, gx(1, y)), gore = Math.floor((Math.asin(Math.max(-1, Math.min(1, u))) / Math.PI + .5) * 7), red = gore % 2 === 0
+    const v = u * .8 + (y - cy) / 260 + (p.fbm(x / 22, y / 30, 6) - .5) * .5
+    if (Math.abs(y - cy - 30 - 15 * Math.sqrt(Math.max(0, 1 - u * u))) < 12) return rgb(v > .42 ? '#2f3560' : 'ink-soft')
+    if (v > .8 && (x + y * .7) % 5.4 < 1.2) return p.INK
+    return rgb(red ? (v > .42 ? '#9c231c' : v < -.5 ? '#ee6a55' : 'accent') : (v > .42 ? 'violet' : v > .2 ? 'line' : '#f7f1e6'))
+  }, { ink: 2.2, amp: .8, gap: .14 })
+  for (const k of [-.9, -.62, -.22, .22, .62, .9]) line(side(k), { w: 1.4, gap: .28, amp: .8, seed: 5 + k * 10 | 0 })
+  for (const k of [-1, 1]) { line([[cx + k * 18, 312], [cx + k * 14, 344]], { w: 1.5, gap: 0 }) }
+  area([[cx - 17, 344], [cx + 17, 344], [cx + 14, 368], [cx - 14, 368]], (x, y) => rgb((y % 5 < 1.3) ? '#4a342c' : x > cx + 4 ? '#5b4a50' : '#c49a72'), { ink: 2 })
+  for (const x of [-7, 6]) { area([[cx + x - 4, 344], [cx + x - 3, 332], [cx + x + 3, 332], [cx + x + 4, 344]], 'ink-soft', { ink: 1.3 }); p.ink([[cx + x, 328], [cx + x + .5, 328]], { w: 7, gap: 0 }) }
+  // primer término: tapia y matas
+  p.stone([[352, 600], [360, 556], [420, 540], [500, 528], [570, 516], [570, 600]], { seed: 33, size: [46, 31], shade: (x, y) => (y - 572) / 40 + (x - 500) / 160 })
+  p.foliage([[526, 516, 34], [566, 490, 46]], { seed: 36 })
+  p.foliage([[20, 572, 58], [96, 596, 44], [-6, 520, 34]], { seed: 39 })
+  p.paper()
+})</script>
+</body></html>
